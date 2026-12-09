@@ -38,10 +38,3 @@ Another important initial section is the "Forecast Tool". This section lets a us
 2. After T hours, is it more likely ASSET_NAME will be down to X lower price or up to Y higher price?
 3. How much time will it take for ASSET_NAME to reach price X?
 4. How much time will it take for ASSET_NAME to reach either lower price X or higher price Y?
-
-
-# Future Sections: Strategy Creator and Backtest Strategy
-
-The Strategy Creator section allows the user to customize their own automated trading strategy. The things the user can customize should be based on what most trading bots commonly use. There should also be some presets that the user can choose that are similar to/identical to existing bot strategies.
-
-The Backtest Strategy section allows the user to backtest a trade automation strategy on a chosen asset and timeframe.
