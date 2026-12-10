@@ -1,0 +1,42 @@
+# Local infrastructure for TCC: Postgres + TimescaleDB, and Redis.
+# Start:  npm run infra:up      Stop: npm run infra:down
+# Host ports stay inside the project's 18000–18099 testing range (defaults mirror config/dev_ports.ts)
+# and can be changed in .env.
+
+name: tcc
+
+services:
+  postgres:
+    image: timescale/timescaledb:latest-pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tcc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-tcc_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-tcc}
+    ports:
+      - '${TCC_POSTGRES_PORT:-18032}:5432'
+    volumes:
+      - tcc_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-tcc} -d ${POSTGRES_DB:-tcc}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '${TCC_REDIS_PORT:-18079}:6379'
+    volumes:
+      - tcc_redisdata:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  tcc_pgdata:
+  tcc_redisdata:

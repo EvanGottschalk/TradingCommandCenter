@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** Draft for review
+**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 next. See §15 for the progress log.
 **Date:** 2026-12-08
 **Scope:** App foundation, the **Analysis** section (built as an Adobe Premiere Pro–style modular panel system), and the **Forecast Tool**, which is a *panel type* rather than its own section (see `App Initial Description.md`). Trade execution and automation are out of scope for this plan, but the architecture leaves room for them (see §9).
 
@@ -26,7 +26,7 @@
 | Layer | Choice | Why |
 |---|---|---|
 | Language | TypeScript everywhere | One language for UI, workers and math; shared types. |
-| Repo layout | pnpm workspaces monorepo | Web app, background worker and shared math library share code and config. |
+| Repo layout | npm workspaces monorepo (originally pnpm; see §15) | Web app, background worker and shared math library share code and config. |
 | Web app | Next.js (App Router) + React + Tailwind CSS | Matches the existing `config/` conventions (site metadata, viewport, PWA). |
 | Charts | TradingView **Lightweight Charts** (candles) + a light chart lib for gauges/sparklines | Fast, open source, built for financial charts. |
 | Panel / docking system | **dockview** | Adobe-style docking: tabbed panel stacks, drop-zone highlights, splitters, floating panels, pop-out browser windows (multi-monitor), and the full layout saved as JSON for workspaces. |
@@ -57,7 +57,7 @@ These go in config (`config/dev_ports.ts`) and `.env.example`, not hardcoded.
 
 ```
 TradingCommandCenter_V1/
-├─ config/                      # ALL literal values (rule #1). Imported via a path alias, e.g. "@config/*"
+├─ config/                      # ALL literal values (rule #1). Workspace package, imported as "@tcc/config/<file>"
 │  ├─ site_metadata.ts          # title, description, OG, PWA (currently empty; fill from EXAMPLE)
 │  ├─ ui_config.ts              # sizes, spacing, fonts, animation timings
 │  ├─ theme.ts                  # color tokens for the "alien computer" theme(s)
@@ -496,3 +496,32 @@ Each phase ends in a runnable app and updated `docs/dev_notes` (architecture doc
 - Fill and maintain `App Software Architecture.md`, `App UI Architecture.md`, `App Full Description.md` (removing the `AGENT-EMPTY_` prefix when first filled).
 - Create a `Features/` file per major feature as it is built: `1 - Panel & Workspace System.md` (created 2026-12-09), then e.g. *Market & Group Scores*, *Technical Analysis Engine*, *News & Surge Mode*, *Risk Toolkit*, *Forecast Tool*.
 - Record trading/automation ideas in `App Future Features To-do List.md`.
+
+---
+
+## 15. Progress Log
+
+### Phase 0: Foundation (complete, 2026-12-09)
+
+**Delivered:**
+- npm-workspaces monorepo: `config` (`@tcc/config`), `packages/core`, `packages/data`, `apps/web`, `apps/worker`.
+- Tooling: shared `tsconfig.base.json`, ESLint flat config, Prettier, Vitest.
+- `docker-compose.yml` (TimescaleDB pg17 + Redis 8) and `.env.example`.
+- Drizzle schema v1: users, preferences, assets, groups, workspaces, and a `candles_1m` hypertable via a custom migration.
+- Worker health API with DB/Redis checks.
+- Next.js 16 web app: config-driven metadata, robots/sitemap/manifest, 404/error/loading pages, `/api/health`, and theme tokens turned into CSS variables.
+- Filled `site_metadata.ts`.
+- Filled `App Software Architecture.md`, `App UI Architecture.md`, `App Full Description.md` and `App Future Features To-do List.md`.
+
+**Verified:**
+- `npm run check` (typecheck + lint + 14 unit tests) passes.
+- `next build` passes.
+- Web and worker started together; all endpoints responded correctly.
+
+**Changes from the plan:**
+- **npm workspaces instead of pnpm.** Corepack on this machine fails with outdated signing keys.
+- **TypeScript 6.0 instead of 7.** typescript-eslint and eslint-config-next don't support TS ≥ 6.1 yet.
+- **ESLint 9.** ESLint 10 is not yet confirmed to work with eslint-config-next.
+- **Config is imported as the `@tcc/config/<file>` workspace package** instead of an `@config/*` path alias. It resolves the same way in Next.js, tsx, Vitest and drizzle-kit.
+- **Docker-dependent steps not yet run.** Docker Desktop was not running, so `infra:up` and `db:migrate` haven't been run. Migrations are generated and ready.
+- **Port 18000 conflict.** Another local project already listens on 18000, so the web app was tested on 18010 via `PORT`.

@@ -30,10 +30,13 @@ The most important section is the "Analysis" section. This contains:
 
 We are using this section primarily to day trade and earn profits on trades that are opened and then closed within 24 hours. So, the section should work effectively for that.
 
+## "Analysis" Panel System UI
 
-# Initial Section: "Forecast Tool"
+I want it to be a modular panel system similar to Adobe apps, where one can save panel layouts. Like with Adobe apps, there will be several different panel types (e.g. price chart, fundamental analysis sentiment (which would include news influence and sources), technical analysis sentiment (which would include price action and indicator information), etc.). Also, each panel's contents may vary (e.g. a user may have two price chart panels open for different assets, or three fundamental analysis sentiment panels open for one sector on two time frames and an individual asset). There should be keyboard shortcuts that mimic Adobe apps as close to exactly as possible (e.g. the ` key should maximize/minimize the panel one's mouse is hovering over).
 
-Another important initial section is the "Forecast Tool". This section lets a user as different questions about future price action of an asset of their choice, such as:
+# "Forecast Tool" Panel in "Analysis" Section
+
+Another important feature is the "Forecast Tool". This feature lets a user as different questions about future price action of an asset of their choice, such as:
 1. Which will happen first: will ASSET_NAME go down to X lower price, or up to Y higher price?
 2. After T hours, is it more likely ASSET_NAME will be down to X lower price or up to Y higher price?
 3. How much time will it take for ASSET_NAME to reach price X?

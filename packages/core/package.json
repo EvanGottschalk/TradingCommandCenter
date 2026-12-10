@@ -1,0 +1,16 @@
+{
+  "name": "@tcc/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Pure math for TCC: indicators, scores, risk and forecasting. No I/O.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@tcc/config": "*"
+  }
+}

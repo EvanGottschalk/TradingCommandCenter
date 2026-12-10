@@ -1,0 +1,26 @@
+{
+  "name": "@tcc/data",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TCC data layer: database schema + client, and (from Phase 2) market/news provider adapters.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio"
+  },
+  "dependencies": {
+    "@tcc/config": "*",
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^3.4.7"
+  },
+  "devDependencies": {
+    "dotenv": "^17.2.0",
+    "drizzle-kit": "^0.31.11"
+  }
+}

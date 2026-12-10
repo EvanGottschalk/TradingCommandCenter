@@ -1,0 +1,46 @@
+{
+  "name": "trading-command-center",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "TradingCommandCenter (TCC): analysis, sentiment scoring and forecasting for crypto, stocks and other assets.",
+  "engines": {
+    "node": ">=22"
+  },
+  "workspaces": [
+    "config",
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently --names web,worker --prefix-colors cyan,magenta \"npm run dev -w @tcc/web\" \"npm run dev -w @tcc/worker\"",
+    "dev:web": "npm run dev -w @tcc/web",
+    "dev:worker": "npm run dev -w @tcc/worker",
+    "build": "npm run build --workspaces --if-present",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "check": "npm run typecheck && npm run lint && npm run test",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "infra:logs": "docker compose logs -f",
+    "db:generate": "npm run db:generate -w @tcc/data",
+    "db:migrate": "npm run db:migrate -w @tcc/data",
+    "db:studio": "npm run db:studio -w @tcc/data"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@types/node": "^22.10.0",
+    "concurrently": "^10.1.0",
+    "eslint": "^9.39.0",
+    "eslint-config-next": "^16.5.1",
+    "prettier": "^3.10.2",
+    "tsx": "^4.23.15",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^5.1.2"
+  }
+}

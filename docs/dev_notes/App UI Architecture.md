@@ -1,0 +1,97 @@
+# App UI Architecture
+
+**Last updated:** 2026-12-09 (end of Phase 0)
+
+How each part of the TCC interface connects to the others. Built parts are marked **[built]**; everything else is **[planned]** with its phase. Full panel-system details: `Features/1 - Panel & Workspace System.md`.
+
+---
+
+## 1. Current state [built, Phase 0]
+
+```
+/  (temporary placeholder: app name, score-scale smoke test, link to /api/health)
+├── /api/health      JSON health report
+├── 404 page         link back to /
+└── error page       "Try again" (re-render) or link back to /
+```
+
+The placeholder is replaced by the app shell in Phase 1.
+
+## 2. Target structure [planned]
+
+```
+App shell
+├── Left rail (thin, always visible)
+│   ├── Analysis            → Analysis section (panel workspace)
+│   ├── Trade               → disabled, "coming soon"
+│   ├── Automation          → disabled, "coming soon"
+│   └── Settings (bottom)   → preferences, keyboard shortcuts editor (Ctrl+Alt+K)
+│
+├── Top bar (per section)
+│   ├── Workspace menu      → switch / save / save as new / reset to saved layout / edit workspaces
+│   ├── Window menu         → open a new panel of any type
+│   └── Ctrl+K palette      → jump to asset (to active link color) / open panel / switch workspace
+│
+└── Section body = dockview workspace
+    └── Frames (split by splitters) → tab stacks → panels
+        Panels can also float, or pop out into separate browser windows.
+```
+
+There is **no Forecast section**. Forecasting is done in the **Forecast** and **Forecast Journal** panels (decision 2026-12-09).
+
+## 3. How panels connect to each other [planned, Phase 1+]
+
+### 3.1 Link colors (subject sync)
+
+```
+ [Group Heatmap ●red] ──click "Crypto Majors"──► link bus: red = group:crypto-majors
+                                                     │
+          ┌──────────────────────────────────────────┼──────────────────────────────┐
+          ▼                                          ▼                              ▼
+ [Fundamental Sentiment ●red]              [Breadth ●red]                [Scorecard ●red]
+ now shows Crypto Majors                   now shows Crypto Majors       now shows Crypto Majors
+
+ [Price Chart BTC, no link] → unaffected
+```
+
+- **Panels that publish a subject:** Group Heatmap (cell), Screener (row), News Feed (tagged ticker), Market Pulse (sub-score), Correlation Matrix (cell), Forecast Journal (entry), each panel's subject chip, and the Ctrl+K palette (to the active panel's color).
+- **Panels that follow a subject:** all panels whose type has a subject.
+- Only the subject is linked. Each panel keeps its own timeframe.
+
+### 3.2 Panel-to-panel data flows (beyond subject)
+
+| From | To | What flows |
+|---|---|---|
+| Forecast | Price Chart (same color) | Forecast levels X/Y drawn on the chart |
+| Price Chart | Forecast (same color) | Clicking a level (S/R, VWAP, pivot) fills a forecast level |
+| Forecast | Risk / Sizer (same color) | Expected move / distribution for stop placement |
+| News Feed (Event Card) | Alerts / Surge Log | Surge events are logged |
+| Forecast | Forecast Journal | *Save to Journal* |
+| Forecast Journal | Forecast | Reopen a saved forecast |
+
+### 3.3 Keyboard map (Premiere Pro–based)
+
+| Keys | Target |
+|---|---|
+| `` ` `` / Shift+`` ` `` | Panel under cursor / focused panel: maximize ↔ restore |
+| Alt+Shift+1…9, Alt+Shift+0 | Workspaces 1–9 / reset to saved layout |
+| Shift+1…9 | Focus (and cycle) panel types |
+| `=` `-` `\` | Focused Price Chart zoom |
+| Ctrl+K, Ctrl+Alt+K | Command palette, shortcut editor |
+
+## 4. Default workspaces (Analysis) [planned, Phase 1 layouts; content filled through Phase 7]
+
+| Alt+Shift+ | Workspace | Panels |
+|---|---|---|
+| 1 | Day Trading | Market Pulse, Group Heatmap●, Price Chart●, [Technical Sentiment● / Fundamental Sentiment● / Scorecard●] tabs, News Feed, Risk / Sizer |
+| 2 | Market Scan | Group Heatmap●, Screener●, Breadth●, small Price Chart● |
+| 3 | News Desk | News Feed, Fundamental Sentiment ×3 (Market / Crypto Majors / US Indices), Economic Calendar, Alerts / Surge Log |
+| 4 | Deep Dive | Price Chart● ×3 (5m/1h/4h), Technical Sentiment● ×3, Scorecard●, Derivatives● |
+| 5 | Forecasting | Forecast● (large), Price Chart●, Risk / Sizer●, Forecast Journal |
+| 6 | Risk | Risk / Sizer●, Correlation Matrix, Screener● (by expected move) |
+
+● = red link color by default.
+
+## 5. Mobile [planned, low priority]
+
+One panel at a time, picked from a list of the current workspace's panels. No docking. The left rail collapses.

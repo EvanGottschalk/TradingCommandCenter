@@ -1,0 +1,12 @@
+@import 'tailwindcss';
+
+/* Theme colors and fonts are injected as CSS variables from config/theme.ts in layout.tsx
+   (see src/lib/theme-vars.ts). Never hardcode colors here. */
+
+html,
+body {
+  height: 100%;
+  background-color: var(--tcc-color-background);
+  color: var(--tcc-color-text);
+  font-family: var(--tcc-font-display);
+}

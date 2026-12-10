@@ -1,0 +1,13 @@
+{
+  "name": "@tcc/config",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Every literal value used by TCC (strings, URLs, colors, flags, numbers). Import as '@tcc/config/<file>'.",
+  "exports": {
+    "./*": "./*.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  }
+}
