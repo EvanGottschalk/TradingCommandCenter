@@ -524,4 +524,4 @@ Each phase ends in a runnable app and updated `docs/dev_notes` (architecture doc
 - **ESLint 9.** ESLint 10 is not yet confirmed to work with eslint-config-next.
 - **Config is imported as the `@tcc/config/<file>` workspace package** instead of an `@config/*` path alias. It resolves the same way in Next.js, tsx, Vitest and drizzle-kit.
 - **Docker-dependent steps not yet run.** Docker Desktop was not running, so `infra:up` and `db:migrate` haven't been run. Migrations are generated and ready.
-- **Port 18000 conflict.** Another local project already listens on 18000, so the web app was tested on 18010 via `PORT`.
+- **Port 18000 conflict.** Another local project already listened on 18000. Resolved 2026-12-10: the web app and worker now add 10 and retry when their port is taken (`DEV_PORT_STEP`, `@tcc/node-utils`).

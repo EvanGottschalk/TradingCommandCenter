@@ -38,6 +38,7 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 |---|---|---|
 | `config/` | `@tcc/config` | **Every literal value** (project rule #1). Imported as `@tcc/config/<file>` (e.g. `@tcc/config/scoring`). `EXAMPLE - *.ts` files are reference examples from another project and are excluded from type-checking/lint. |
 | `packages/core/` | `@tcc/core` | Pure math and shared types: scores today; indicators, risk and forecasting later. No I/O, so it runs in the worker, the browser and backtests. |
+| `packages/node-utils/` | `@tcc/node-utils` | Node-only helpers for apps and scripts: `findFreePort` (port-conflict fallback). Never imported by browser code. |
 | `packages/data/` | `@tcc/data` | Database schema (Drizzle), DB client, migrations. Market/news provider adapters are added in Phase 2/6. |
 | `apps/web/` | `@tcc/web` | Next.js 16 app (App Router, React 19, Tailwind CSS 4). |
 | `apps/worker/` | `@tcc/worker` | Background worker. Phase 0: health HTTP API only. |
@@ -94,7 +95,7 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
   - the web app: `apps/web/next.config.ts` (`@next/env` `loadEnvConfig` on the monorepo root);
   - drizzle-kit: `packages/data/drizzle.config.ts`;
   - Docker Compose (reads `.env` automatically).
-- **Ports:** the web app is started through `apps/web/scripts/next.ts`, which reads `DEV_PORTS.web` (override with `PORT`). The worker reads `WORKER_PORT`, defaulting to `DEV_PORTS.worker`.
+- **Ports:** the web app is started through `apps/web/scripts/next.ts`, which reads `DEV_PORTS.web` (override with `PORT`). The worker reads `WORKER_PORT`, defaulting to `DEV_PORTS.worker`. Both treat that number as a **starting point**: if the port is taken, they add `DEV_PORT_STEP` (10) and try again within 18000–18099 (`findFreePort` in `@tcc/node-utils`), and log the port they ended up on. Docker ports are not auto-shifted, because `DATABASE_URL`/`REDIS_URL` must match them. On a conflict, bump `TCC_POSTGRES_PORT`/`TCC_REDIS_PORT` and the URLs in `.env` by 10.
 
 ## 5. Web app (`apps/web`)
 
@@ -154,4 +155,4 @@ Generate new migrations with `npm run db:generate`. Apply them with `npm run db:
 3. `npm run db:migrate`.
 4. `npm run dev`. Web on http://localhost:18000, worker health on http://localhost:18001/health.
 
-If port 18000 is taken (another local project uses it on this machine), run `PORT=18010 npm run dev:web`, or any free port in 18000–18099.
+If port 18000 or 18001 is taken, nothing needs doing: the app moves to 18010 / 18011 (and so on) automatically and logs where it went.

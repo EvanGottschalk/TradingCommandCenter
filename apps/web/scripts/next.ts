@@ -1,12 +1,18 @@
-// Starts `next dev` / `next start` on the port from config/dev_ports.ts (overridable with PORT),
-// so the port isn't hardcoded in package.json.
+// Starts `next dev` / `next start` on the port from config/dev_ports.ts (or PORT, if set).
+// If that port is taken, it moves up by DEV_PORT_STEP (10) until it finds a free one in 18000–18099.
 import { spawn } from 'node:child_process';
 import { DEV_PORTS } from '@tcc/config/dev_ports';
+import { findFreePort } from '@tcc/node-utils';
 
 const mode = process.argv[2] === 'start' ? 'start' : 'dev';
-const port = process.env.PORT ?? String(DEV_PORTS.web);
+const requested = Number(process.env.PORT ?? DEV_PORTS.web);
+const port = await findFreePort(requested);
 
-const child = spawn('next', [mode, '--port', port], { stdio: 'inherit', shell: true });
+if (port !== requested) {
+  console.log(`[web] port ${requested} is in use; using ${port} instead`);
+}
+
+const child = spawn('next', [mode, '--port', String(port)], { stdio: 'inherit', shell: true });
 
 const forward = (signal: NodeJS.Signals) => () => child.kill(signal);
 process.on('SIGINT', forward('SIGINT'));

@@ -1,0 +1,16 @@
+{
+  "name": "@tcc/node-utils",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Node-only helpers shared by TCC apps and scripts (e.g. free-port lookup). Not for browser code.",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "dependencies": {
+    "@tcc/config": "*"
+  }
+}

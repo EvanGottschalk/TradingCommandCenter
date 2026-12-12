@@ -1,5 +1,6 @@
 import { createServer } from 'node:http';
 import { HEALTH } from '@tcc/config/health';
+import { findFreePort } from '@tcc/node-utils';
 import { env } from './env';
 import { checkDatabase, checkRedis, summarizeHealth, type HealthReport } from './health';
 
@@ -36,8 +37,14 @@ const server = createServer((req, res) => {
   res.writeHead(404).end();
 });
 
-server.listen(env.WORKER_PORT, () => {
-  console.log(`[worker] listening on http://localhost:${env.WORKER_PORT}${HEALTH.workerPath}`);
+// Project rule: if the port is taken, add DEV_PORT_STEP (10) and try again.
+const port = await findFreePort(env.WORKER_PORT);
+if (port !== env.WORKER_PORT) {
+  console.log(`[worker] port ${env.WORKER_PORT} is in use; using ${port} instead`);
+}
+
+server.listen(port, () => {
+  console.log(`[worker] listening on http://localhost:${port}${HEALTH.workerPath}`);
 });
 
 function shutdown(signal: string) {
