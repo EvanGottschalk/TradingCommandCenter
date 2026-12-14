@@ -1,8 +1,22 @@
 import { createServer } from 'node:http';
 import { HEALTH } from '@tcc/config/health';
+import { createDb } from '@tcc/data';
 import { findFreePort } from '@tcc/node-utils';
 import { env } from './env';
 import { checkDatabase, checkRedis, summarizeHealth, type HealthReport } from './health';
+import { LiveMarketService } from './market/service';
+
+// Live market data needs Redis (to hear what browsers watch and to publish trades).
+const dbHandle = env.DATABASE_URL ? createDb(env.DATABASE_URL) : null;
+const live = env.REDIS_URL
+  ? new LiveMarketService({
+      redisUrl: env.REDIS_URL,
+      db: dbHandle?.db ?? null,
+      alpaca: { key: env.ALPACA_API_KEY, secret: env.ALPACA_API_SECRET },
+    })
+  : null;
+if (live) live.start();
+else console.log('[worker] REDIS_URL not set; live market data disabled');
 
 async function buildHealthReport(): Promise<HealthReport> {
   const [database, redis] = await Promise.all([
@@ -15,6 +29,7 @@ async function buildHealthReport(): Promise<HealthReport> {
     status: summarizeHealth(dependencies),
     time: new Date().toISOString(),
     dependencies,
+    feeds: live?.feedStatus() ?? {},
   };
 }
 
@@ -49,7 +64,9 @@ server.listen(port, () => {
 
 function shutdown(signal: string) {
   console.log(`[worker] ${signal} received, shutting down`);
-  server.close(() => process.exit(0));
+  void Promise.allSettled([live?.stop(), dbHandle?.close()]).then(() =>
+    server.close(() => process.exit(0)),
+  );
 }
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));

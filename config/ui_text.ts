@@ -66,6 +66,29 @@ export const PANEL_CHROME_TEXT = {
   placeholderBody:
     'This panel is wired into the workspace (subject, timeframe, link color, docking). Its live content is built in the phase shown above.',
   timeframeLabel: 'Timeframe',
+  pickerSearching: 'Searching…',
+} as const;
+
+// Price Chart panel (Phase 2).
+export const PRICE_CHART_TEXT = {
+  loading: 'Loading candles…',
+  intervalLabel: 'Interval',
+  live: 'Live',
+  connecting: 'Connecting…',
+  offline: 'Live feed offline',
+  offlineHint: 'History only. Start the worker (npm run dev) with Docker running for live prices.',
+  stale: 'Showing cached candles (provider unreachable)',
+  unknownSymbol: 'No market data for',
+  equityKeysHint:
+    'US stocks need an Alpaca data key: set ALPACA_API_KEY and ALPACA_API_SECRET in .env, then restart.',
+  loadFailed: 'Could not load candles',
+  retry: 'Retry',
+  noData: 'No candles returned',
+  legendOpen: 'O',
+  legendHigh: 'H',
+  legendLow: 'L',
+  legendClose: 'C',
+  legendVolume: 'V',
 } as const;
 
 export const COMMAND_PALETTE_TEXT = {

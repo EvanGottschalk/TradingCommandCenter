@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 next. See §15 for the progress log.
+**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 complete (2026-12-14); Phase 3 next. See §15 for the progress log.
 **Date:** 2026-12-08
 **Scope:** App foundation, the **Analysis** section (built as an Adobe Premiere Pro–style modular panel system), and the **Forecast Tool**, which is a *panel type* rather than its own section (see `App Initial Description.md`). Trade execution and automation are out of scope for this plan, but the architecture leaves room for them (see §9).
 
@@ -549,3 +549,27 @@ Each phase ends in a runnable app and updated `docs/dev_notes` (architecture doc
 - **Panel Group Settings** menu item deferred.
 - **Root `.env` is loaded by the web launcher** (`apps/web/scripts/next.ts`). Next resets `process.env` to its own snapshot, so values loaded only in `next.config.ts` never reached API routes.
 - **Still to do:** verify the shortcut map against Premiere Pro's current defaults (Windows + Mac).
+
+### Phase 2: Market data (complete, 2026-12-14)
+
+Details: `Features/2 - Market Data & Price Chart.md`.
+
+**Delivered:**
+- Provider adapters in `packages/data/src/market`: Coinbase (crypto, public, no key) and Alpaca (US equities, key-gated); `MarketDirectory` for symbol resolution + search; candle history cached in a new `candles` hypertable.
+- Pure candle math in `packages/core` (`bucketStart`, `aggregateCandles`, `applyTradeBatch`, `mergeCandles`).
+- Worker live service: Coinbase/Alpaca WebSocket feeds (reconnect/backoff/idle), trade batching → Redis pub/sub, closed 1m bars → database; `/health` reports feed status.
+- Web: `/api/candles`, `/api/assets/search`, `/api/stream` (SSE) with a shared per-process Redis hub; one browser stream per window shared by all panels (refcounted per symbol).
+- **Price Chart** panel (lightweight-charts 5): candles + volume, interval switcher, OHLC legend, live badge, `=`/`-`/`\` zoom, local-time axis, paused when hidden. Subject picker now searches provider symbols.
+- Migrations `0003`–`0005`: `candles` table + hypertable; `candles_1m` dropped (it never held data).
+
+**Verified:**
+- `npm run check` (typecheck + lint + 58 tests), Prettier, and `next build` pass.
+- APIs against live Coinbase: 500 1H BTC bars; 4H ETH bars built from 1H; search ("sol", "doge"); AAPL → `unknown` + `equitiesUnavailable`; invalid input → 400.
+- In Chrome with Docker + worker: two Price Charts on different assets (DOGE, BTC) both *Live*; BTC price/volume ticked over 15s (34 batches; DOGE 1 trade at that hour, confirmed in Redis); red-linked panels followed DOGE; interval switch; 5-decimal DOGE prices; worker wrote closed 1m bars; closing a chart let its want key expire so the worker stops streaming it; no console errors.
+- Without Docker: charts still load history (provider-only), badge shows *Live feed offline*, "Local only" chip shown.
+
+**Changes from the plan:**
+- **No continuous aggregates.** Each interval's history comes from the provider and is cached in one `candles` table keyed by interval (continuous aggregates would need years of 1m backfill). See the feature doc §4.1.
+- **TanStack Query not adopted yet** (simple de-duplicated fetch for now).
+- **Equities (Alpaca) untested live** — no keys yet. Polygon not implemented.
+- Binance perps data (funding/OI) deferred to the Derivatives panel (Phase 4).

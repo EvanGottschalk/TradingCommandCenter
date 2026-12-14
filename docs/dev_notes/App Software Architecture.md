@@ -39,9 +39,9 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 | `config/` | `@tcc/config` | **Every literal value** (project rule #1). Imported as `@tcc/config/<file>` (e.g. `@tcc/config/scoring`). `EXAMPLE - *.ts` files are reference examples from another project and are excluded from type-checking/lint. |
 | `packages/core/` | `@tcc/core` | Pure math and shared types: scores today; indicators, risk and forecasting later. No I/O, so it runs in the worker, the browser and backtests. |
 | `packages/node-utils/` | `@tcc/node-utils` | Node-only helpers for apps and scripts: `findFreePort` (port-conflict fallback). Never imported by browser code. |
-| `packages/data/` | `@tcc/data` | Database schema (Drizzle), DB client, migrations. Market/news provider adapters are added in Phase 2/6. |
+| `packages/data/` | `@tcc/data` | Database schema (Drizzle), DB client, migrations, repositories, and market data (`src/market`: provider adapters, symbol directory, candle cache, Redis key names). News adapters come in Phase 6. |
 | `apps/web/` | `@tcc/web` | Next.js 16 app (App Router, React 19, Tailwind CSS 4). |
-| `apps/worker/` | `@tcc/worker` | Background worker. Phase 0: health HTTP API only. |
+| `apps/worker/` | `@tcc/worker` | Background worker: health API + live market data service (Phase 2). |
 | `docs/dev_notes/` | — | Project documentation (this folder). |
 | `docker-compose.yml` | — | Local Postgres + TimescaleDB and Redis. |
 | `.env.example` | — | Template for the single root `.env`. |
@@ -112,18 +112,23 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 | `/api/workspaces` | `src/app/api/workspaces/route.ts` | GET `?section=` → `{ workspaces }`; PUT `{ section, workspaces }` replaces the set |
 | `/api/preferences` | `src/app/api/preferences/route.ts` | GET → `{ preferences }`; PUT saves shortcut overrides + current workspaces |
 | `/popout.html` | `public/popout.html` | Empty host page for popped-out panels |
+| `/api/candles` | `src/app/api/candles/route.ts` | Candle history (cached in Postgres, filled from the provider) |
+| `/api/assets/search` | `src/app/api/assets/search/route.ts` | Provider symbol search for the subject picker |
+| `/api/stream` | `src/app/api/stream/route.ts` | SSE live trades + feed status, via `src/server/live-hub.ts` (one Redis subscriber per server) |
 | `/api/health` | `src/app/api/health/route.ts` | `{ service, status, time }` |
 | `/robots.txt`, `/sitemap.xml`, `/manifest.webmanifest` | `robots.ts`, `sitemap.ts`, `manifest.ts` | From `site_metadata.ts`. Robots disallow everything while TCC is private. |
 | 404 / error / loading | `not-found.tsx`, `error.tsx`, `loading.tsx` | Copy from `site_metadata.ts` |
 
 - **Panel system (Phase 1):** app shell, dockview panel system, workspaces, link-color bus and shortcut layer. Code map and design: `Features/1 - Panel & Workspace System.md` §4.
+- **Market data (Phase 2):** `src/server/market.ts` (shared `MarketDirectory`), `src/lib/market/*` (history fetch, shared browser stream, search, formatting), Price Chart body in `src/components/panels/bodies/`. Design: `Features/2 - Market Data & Price Chart.md`.
 
 ## 6. Worker (`apps/worker`)
 
-- `src/index.ts`: a `node:http` server with `GET /health`. It returns `{ service, status, time, dependencies: { database, redis } }`, with HTTP 503 if any dependency is down.
+- `src/index.ts`: a `node:http` server with `GET /health`. It returns `{ service, status, time, dependencies: { database, redis }, feeds: { <venue>: connected } }`, with HTTP 503 if any dependency is down. Starts the live market service when `REDIS_URL` is set.
 - `src/health.ts`: dependency checks with timeouts. A check reports `not_configured` (instead of failing) when its URL is missing. `summarizeHealth()` gives `ok` / `degraded` / `down`.
-- `src/env.ts`: loads and validates env.
-- *(planned)* BullMQ queues and jobs: ingestion (Phase 2), indicators/scores (3–4), news pipeline + Surge Mode (6), forecast simulations (7). The full job table is in the plan, §8.
+- `src/env.ts`: loads and validates env (incl. optional `ALPACA_API_KEY` / `ALPACA_API_SECRET`).
+- `src/market/` (Phase 2): `LiveMarketService` streams the symbols browsers watch (Redis `tcc:md:want:*` keys) from Coinbase/Alpaca WebSockets, publishes 250ms trade batches to `tcc:md:trades:<SYM>`, and saves closed 1m bars. See `Features/2 - Market Data & Price Chart.md`.
+- *(planned)* BullMQ queues and jobs: indicators/scores (3–4), news pipeline + Surge Mode (6), forecast simulations (7). The full job table is in the plan, §8.
 
 ## 7. Database (`packages/data`)
 
@@ -138,23 +143,27 @@ Postgres 17 + TimescaleDB (Docker image `timescale/timescaledb:latest-pg17`). Dr
 | `assets` | Asset registry (`symbol` + `asset_class` unique; price-of-record venue) |
 | `asset_groups` / `asset_group_members` | Built-in sector groups (`owner_user_id` null) and user groups; optional fixed weights |
 | `workspaces` | Saved panel layouts: dockview layout JSON (null = built-in not yet opened) + derived `PanelInstance[]`, sort order (Alt+Shift+N), built-in key, `hidden` |
-| `candles_1m` | 1-minute OHLCV per asset + venue; PK `(asset_id, venue, ts)`; **TimescaleDB hypertable** on `ts` |
+| `candles` | OHLCV per asset + venue + interval (`1m`…`1d`); PK `(asset_id, venue, interval, ts)`; **TimescaleDB hypertable** on `ts`. A cache of provider history plus live 1m bars from the worker |
 
 **Migrations** (`packages/data/drizzle/`):
 - `0000_*.sql`: generated from the schema.
-- `0001_timescale_hypertable.sql`: custom; enables the extension and creates the hypertable.
+- `0001_timescale_hypertable.sql`: custom; enabled TimescaleDB and made the (since dropped) `candles_1m` a hypertable.
 - `0002_*.sql`: workspace `hidden` column; `layout` and `saved_at` nullable.
+- `0003_candles_table.sql`, `0004_drop_candles_1m.sql`, `0005_candles_hypertable.sql` (custom): the per-interval `candles` hypertable replaces `candles_1m`. (Split in steps so drizzle-kit didn't prompt about a rename.)
 
 **Repositories** (`src/repositories.ts`, used by the web API): `ensureLocalUser`, `listWorkspaces`, `replaceWorkspaces` (transactional replace-set per user + section), `getPreferences`, `savePreferences`.
 
 Generate new migrations with `npm run db:generate`. Apply them with `npm run db:migrate` (needs Docker running and `.env` filled).
 
-*(planned, Phase 2)* continuous aggregates for 5m/15m/1h/4h/1d; *(Phase 4)* score history; *(Phase 6)* news items/clusters; *(Phase 7)* saved forecasts.
+Market data access (`src/market/candle-store.ts`): `ensureAsset`, `readCandles`, `upsertCandles`, `loadHistory` (cache-then-provider). Continuous aggregates were dropped from the plan (see the Phase 2 feature doc §4.1).
+
+*(planned, Phase 4)* score history; *(Phase 6)* news items/clusters; *(Phase 7)* saved forecasts.
 
 ## 8. Shared math (`packages/core`)
 
 - `src/types.ts`: `Subject` (market / group / asset), `Candle`, `ScoreReading`, `TimeframeId`.
 - `src/score.ts`: `clampScore`, `scoreBand` (label band from `SCORE_LABEL_BANDS`), `signedToScore` (maps a −1…1 signal onto 0–100). Unit-tested in `score.test.ts`.
+- `src/candles.ts` (Phase 2): `bucketStart`, `aggregateCandles`, `applyTradeBatch` (shared by the worker's 1m bars and the chart's live bar), `mergeCandles`, `TradeBatch` type.
 - *(planned)* `indicators/` (Phase 3), scoring engine (4), `risk/` (5), `forecast/` (7).
 
 ## 9. Local development
@@ -163,5 +172,7 @@ Generate new migrations with `npm run db:generate`. Apply them with `npm run db:
 2. Start Docker Desktop, then `npm run infra:up`.
 3. `npm run db:migrate`.
 4. `npm run dev`. Web on http://localhost:18000, worker health on http://localhost:18001/health.
+
+Without Docker the app still runs: charts load history straight from the provider, workspaces save to the browser ("Local only"), and the live badge shows *Live feed offline*. Live prices need Redis + the worker.
 
 If port 18000 or 18001 is taken, nothing needs doing: the app moves to 18010 / 18011 (and so on) automatically and logs where it went.

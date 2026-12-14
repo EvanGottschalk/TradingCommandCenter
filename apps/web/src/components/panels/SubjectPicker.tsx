@@ -5,6 +5,7 @@ import { DEFAULT_GROUPS, QUICK_PICK_ASSETS } from '@tcc/config/assets';
 import { PANEL_TYPES, type PanelTypeId, type SubjectKind } from '@tcc/config/panels';
 import { PANEL_CHROME_TEXT } from '@tcc/config/ui_text';
 import { MENUS } from '@tcc/config/ui_config';
+import { useAssetSearch } from '@/lib/market/search';
 import { parseTypedSubject, sameSubject } from '@/lib/workspace/subject';
 import type { Subject } from '@/lib/workspace/types';
 import { themeColor } from '@/lib/theme-vars';
@@ -36,16 +37,23 @@ export function SubjectPicker({
         : [],
     [kinds, q],
   );
-  const assets = useMemo(
-    () =>
-      kinds.includes('asset')
-        ? QUICK_PICK_ASSETS.filter((s) => !q || s.toLowerCase().includes(q))
-        : [],
-    [kinds, q],
-  );
+  const search = useAssetSearch(query, open && kinds.includes('asset'));
+  // Quick picks matching the query, then provider search results (with names), de-duplicated.
+  const assets = useMemo(() => {
+    if (!kinds.includes('asset')) return [];
+    const quick: { symbol: string; name?: string }[] = QUICK_PICK_ASSETS.filter(
+      (s) => !q || s.toLowerCase().includes(q),
+    ).map((symbol) => ({ symbol }));
+    const names = new Map(search.results.map((r) => [r.symbol, r.name]));
+    const seen = new Set(quick.map((a) => a.symbol));
+    const extra = search.results.filter((r) => !seen.has(r.symbol));
+    return [...quick.map((a) => ({ ...a, name: names.get(a.symbol) })), ...extra];
+  }, [kinds, q, search.results]);
   const typed = parseTypedSubject(query);
   const typedAsset =
-    typed?.kind === 'asset' && kinds.includes('asset') && !assets.includes(typed.symbol as never)
+    typed?.kind === 'asset' &&
+    kinds.includes('asset') &&
+    !assets.some((a) => a.symbol === typed.symbol)
       ? typed
       : null;
 
@@ -87,17 +95,23 @@ export function SubjectPicker({
         />
       )}
       {assets.length > 0 && <MenuHeading>{PANEL_CHROME_TEXT.pickerAssets}</MenuHeading>}
-      {assets.map((symbol) => {
+      {assets.map(({ symbol, name }) => {
         const s: Subject = { kind: 'asset', symbol };
         return (
           <MenuItem
             key={symbol}
             label={symbol}
+            hint={name}
             checked={sameSubject(current, s)}
             onSelect={() => pick(s)}
           />
         );
       })}
+      {search.pending && (
+        <div className="px-3 py-1" style={{ color: themeColor('textFaint') }}>
+          {PANEL_CHROME_TEXT.pickerSearching}
+        </div>
+      )}
       {groups.length > 0 && <MenuHeading>{PANEL_CHROME_TEXT.pickerGroups}</MenuHeading>}
       {groups.map((g) => {
         const s: Subject = { kind: 'group', id: g.id };

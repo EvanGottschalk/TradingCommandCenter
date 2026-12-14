@@ -22,6 +22,27 @@
       "when": 1797073122696,
       "tag": "0002_dapper_thunderbolt_ross",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797224012051,
+      "tag": "0003_candles_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797224019675,
+      "tag": "0004_drop_candles_1m",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797224021442,
+      "tag": "0005_candles_hypertable",
+      "breakpoints": true
     }
   ]
 }

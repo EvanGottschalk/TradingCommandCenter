@@ -89,6 +89,19 @@ export function setPanelTimeframe(
   onParamsChanged();
 }
 
+/** Merge `patch` into a panel's type-specific settings (e.g. a chart's interval). */
+export function setPanelSettings(
+  api: DockviewApi,
+  panelId: string,
+  patch: Record<string, unknown>,
+): void {
+  const panel = api.getPanel(panelId);
+  const p = panel ? panelParams(panel) : null;
+  if (!panel || !p) return;
+  update(panel, { settings: { ...p.settings, ...patch } });
+  onParamsChanged();
+}
+
 /** Rebuild channel subjects from the panels in a freshly loaded layout. */
 export function rebuildChannels(api: DockviewApi): void {
   const channels: Partial<Record<LinkColorId, Subject>> = {};

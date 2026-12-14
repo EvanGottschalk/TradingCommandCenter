@@ -37,6 +37,20 @@ export const PERSISTENCE = {
   storagePrefix: 'tcc:', // localStorage key prefix
 } as const;
 
+// Price Chart panel (lightweight-charts) sizing/behavior. Colors come from config/theme.ts.
+export const PRICE_CHART = {
+  zoomStep: 1.25, // Bar-spacing multiplier for = / - (Premiere Timeline zoom keys)
+  minBarSpacing: 1,
+  maxBarSpacing: 60,
+  rightOffsetBars: 6, // Empty bars kept right of the last candle
+  initialVisibleBars: 150, // Bars shown when a chart (re)loads
+  volumeScaleTopMargin: 0.8, // Volume histogram occupies the bottom 20%
+  candleScaleMargins: { top: 0.08, bottom: 0.22 }, // Candles stay clear of the volume band
+  volumeOpacityHex: '66', // Appended to the up/down color for volume bars
+  gridOpacityHex: '55', // Appended to the border color for grid lines
+  searchDebounceMs: 200, // Subject picker symbol search
+} as const;
+
 // Layout undo/redo (Ctrl+Z / Ctrl+Shift+Z) in the panel workspace.
 export const LAYOUT_HISTORY = {
   maxSteps: 50, // Oldest layout snapshots are dropped beyond this

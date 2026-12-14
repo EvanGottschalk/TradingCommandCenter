@@ -75,6 +75,19 @@ body .dockview-theme-dark .dv-groupview.dv-active-group {
   background: var(--tcc-color-surface-hover);
 }
 
+/* Segmented choices (e.g. the chart's interval switcher) */
+.tcc-seg {
+  color: var(--tcc-color-text-faint);
+}
+.tcc-seg:hover {
+  color: var(--tcc-color-text);
+  background: var(--tcc-color-surface-hover);
+}
+.tcc-seg[data-active] {
+  color: var(--tcc-color-accent);
+  background: var(--tcc-color-accent-soft);
+}
+
 .tcc-icon-button {
   color: var(--tcc-color-text-muted);
   transition:

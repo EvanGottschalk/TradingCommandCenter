@@ -1,6 +1,5 @@
-// Drizzle schema v1 (Phase 0). See docs/dev_notes/App Software Architecture.md → "Database".
-// The 1-minute candle table is turned into a TimescaleDB hypertable by a custom migration
-// (drizzle/0001_timescale_hypertable.sql).
+// Drizzle schema. See docs/dev_notes/App Software Architecture.md → "Database".
+// The candle table is turned into a TimescaleDB hypertable by a custom migration.
 
 import {
   boolean,
@@ -132,16 +131,20 @@ export const workspaces = pgTable(
 );
 
 // ---------------------------------------------------------------------------
-// Market data: 1-minute candles (TimescaleDB hypertable). Higher timeframes become
-// continuous aggregates in Phase 2.
+// Market data: OHLCV candles per interval (TimescaleDB hypertable on ts; see
+// drizzle/0005_candles_hypertable.sql). 1m bars come from the live feed and provider backfill;
+// higher intervals are fetched from the provider and cached here (Phase 2 design note in
+// docs/dev_notes/Features/2 - Market Data & Price Chart.md).
 // ---------------------------------------------------------------------------
-export const candles1m = pgTable(
-  'candles_1m',
+export const candles = pgTable(
+  'candles',
   {
     assetId: integer('asset_id')
       .notNull()
       .references(() => assets.id, { onDelete: 'cascade' }),
     venue: text('venue').notNull(),
+    /** One of CANDLE_INTERVALS (config/timeframes.ts). */
+    interval: text('interval').notNull(),
     ts: timestamp('ts', { withTimezone: true }).notNull(),
     open: doublePrecision('open').notNull(),
     high: doublePrecision('high').notNull(),
@@ -149,5 +152,5 @@ export const candles1m = pgTable(
     close: doublePrecision('close').notNull(),
     volume: doublePrecision('volume').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.assetId, t.venue, t.ts] })],
+  (t) => [primaryKey({ columns: [t.assetId, t.venue, t.interval, t.ts] })],
 );

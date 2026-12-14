@@ -16,6 +16,8 @@ export interface HealthReport {
   status: HealthStatus;
   time: string;
   dependencies: Record<string, DependencyCheck>;
+  /** Live market data feeds: venue → connected. */
+  feeds?: Record<string, boolean>;
 }
 
 /** Overall status: ok only if every dependency is ok; down if any check failed; otherwise degraded. */

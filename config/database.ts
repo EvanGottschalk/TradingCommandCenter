@@ -8,7 +8,7 @@ export const DATABASE = {
   migrationsFolder: './drizzle', // Drizzle migration output, relative to packages/data
   schemaFile: './src/schema.ts', // Drizzle schema, relative to packages/data
   candleHypertable: {
-    timeColumn: 'ts', // Time column used to partition the 1m candle hypertable
+    timeColumn: 'ts', // Time column used to partition the candles hypertable
   },
 } as const;
 
