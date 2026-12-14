@@ -63,6 +63,8 @@ Redis ◄───────────────────────�
 ### 4.4 Chart (`apps/web/src/components/panels/bodies/PriceChartBody.tsx`)
 TradingView **lightweight-charts 5** (Apache-2.0; its attribution logo is kept on, as the license asks). Colors come from `config/theme.ts`, sizes/zoom from `config/ui_config.ts → PRICE_CHART`, text from `config/ui_text.ts → PRICE_CHART_TEXT`. Price precision adapts to the price (2 decimals ≥ 1, ~4 significant digits below).
 
+Since Phase 3 the chart gets its bars from `lib/market/candle-feed.ts` (`openCandleFeed`: history + live trades), shared with the Technical Sentiment panel, and has an *Indicators* menu (overlays + panes): see `Features/3 - Technical Analysis.md`.
+
 ### 4.5 API
 
 | Route | Purpose |

@@ -4,6 +4,7 @@ dist/
 coverage/
 package-lock.json
 packages/data/drizzle/
+packages/core/src/indicators/__fixtures__/
 docs/
 config/EXAMPLE*
 CLAUDE.md

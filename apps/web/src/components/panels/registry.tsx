@@ -6,6 +6,7 @@ import type { ComponentType } from 'react';
 import type { PanelTypeId } from '@tcc/config/panels';
 import type { PanelParams } from '@/lib/workspace/types';
 import { PriceChartBody } from './bodies/PriceChartBody';
+import { TechnicalSentimentBody } from './bodies/TechnicalSentimentBody';
 import { PlaceholderBody } from './PlaceholderBody';
 
 export interface PanelBodyProps {
@@ -15,6 +16,7 @@ export interface PanelBodyProps {
 
 export const PANEL_BODIES: Partial<Record<PanelTypeId, ComponentType<PanelBodyProps>>> = {
   priceChart: PriceChartBody,
+  technicalSentiment: TechnicalSentimentBody,
 };
 
 /** Renders the body registered for the panel's type (or the placeholder). */

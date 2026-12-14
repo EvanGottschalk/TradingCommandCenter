@@ -1,9 +1,9 @@
 'use client';
 
 // Price Chart panel: candles + volume (lightweight-charts), history from /api/candles, live
-// updates from the shared stream. Hidden panels (background tabs, behind a maximized panel)
-// stop streaming and reload when shown again.
-import { useEffect, useRef, useState, type RefObject } from 'react';
+// updates from the shared stream, and indicator overlays/panes (Phase 3). Hidden panels
+// (background tabs, behind a maximized panel) stop streaming and reload when shown again.
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CandlestickSeries,
   ColorType,
@@ -19,14 +19,22 @@ import {
   type Time,
   type UTCTimestamp,
 } from 'lightweight-charts';
-import { applyTradeBatch, type Candle } from '@tcc/core';
+import type { Candle } from '@tcc/core';
+import {
+  CHART_OVERLAYS,
+  CHART_PANES,
+  type ChartOverlayId,
+  type ChartPaneId,
+} from '@tcc/config/indicators';
 import { DEFAULT_ASSET_SYMBOL } from '@tcc/config/panels';
 import { THEME } from '@tcc/config/theme';
 import { CANDLE_INTERVALS, INTERVAL_LABELS, INTERVAL_SECONDS } from '@tcc/config/timeframes';
 import { API_ERROR_CODES } from '@tcc/config/api_routes';
-import { PRICE_CHART } from '@tcc/config/ui_config';
-import { PRICE_CHART_TEXT } from '@tcc/config/ui_text';
-import { fetchCandles, HistoryError } from '@/lib/market/history';
+import { MENUS, PRICE_CHART } from '@tcc/config/ui_config';
+import { CHART_INDICATOR_TEXT, PRICE_CHART_TEXT } from '@tcc/config/ui_text';
+import { openCandleFeed } from '@/lib/market/candle-feed';
+import { ChartPlots } from '@/lib/market/chart-plots';
+import { HistoryError } from '@/lib/market/history';
 import {
   chartInterval,
   formatPercent,
@@ -34,11 +42,14 @@ import {
   formatVolume,
   priceDecimals,
 } from '@/lib/market/format';
-import { subscribeTrades, useLiveStatus, type LiveStatus } from '@/lib/market/live';
+import { useLiveStatus, type LiveStatus } from '@/lib/market/live';
+import { buildPlots, chartIndicators, type PlotContext } from '@/lib/market/overlays';
 import { PANEL_COMMAND_EVENT, type PanelCommandDetail } from '@/lib/workspace/dock';
 import { setPanelSettings } from '@/lib/workspace/link-bus';
 import { useWorkspaceStore } from '@/lib/workspace/store';
 import { themeColor, themeFont } from '@/lib/theme-vars';
+import { useElementSize } from '@/lib/use-element-size';
+import { MenuHeading, MenuItem, MenuSeparator, Popover } from '../../ui/Popover';
 import type { PanelBodyProps } from '../registry';
 
 const C = THEME.colors;
@@ -51,6 +62,12 @@ interface ChartRefs {
   chart: IChartApi;
   candles: ISeriesApi<'Candlestick'>;
   volume: ISeriesApi<'Histogram'>;
+  plots: ChartPlots;
+}
+
+interface Selection {
+  overlays: ChartOverlayId[];
+  panes: ChartPaneId[];
 }
 
 const toTime = (ts: number) => (ts / 1000) as UTCTimestamp;
@@ -89,22 +106,6 @@ const formatCrosshairTime = (time: Time) =>
     minute: '2-digit',
   });
 
-/** False while the element has no size (background tab, behind a maximized panel). */
-function useElementVisible(ref: RefObject<HTMLElement | null>): boolean {
-  const [visible, setVisible] = useState(true);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const ro = new ResizeObserver(([entry]) => {
-      if (!entry) return;
-      setVisible(entry.contentRect.width > 0 && entry.contentRect.height > 0);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [ref]);
-  return visible;
-}
-
 const STATUS_COLOR: Record<LiveStatus, string> = {
   live: C.bullish,
   connecting: C.warning,
@@ -120,18 +121,23 @@ export function PriceChartBody({ panelId, params }: PanelBodyProps) {
   const symbol = params.subject.kind === 'asset' ? params.subject.symbol : DEFAULT_ASSET_SYMBOL;
   const interval = chartInterval(params.timeframe, params.settings);
   const key = `${symbol}|${interval}`;
+  const selection = useMemo(() => chartIndicators(params.settings), [params.settings]);
   const api = useWorkspaceStore((s) => s.api);
   const status = useLiveStatus(symbol);
 
   const hostRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
   const chartRef = useRef<ChartRefs | null>(null);
-  const lastBar = useRef<Candle | undefined>(undefined);
-  const visible = useElementVisible(hostRef);
+  const barsRef = useRef<Candle[]>([]);
+  const plotCtxRef = useRef<PlotContext | null>(null);
+  const selectionRef = useRef<Selection>(selection);
+  const { visible } = useElementSize(hostRef);
 
   const [load, setLoad] = useState<Load | null>(null);
   const [live, setLive] = useState<{ key: string; bar: Candle } | null>(null);
   const [hover, setHover] = useState<Candle | null>(null);
   const [retry, setRetry] = useState(0);
+  const [menuOpen, setMenuOpen] = useState(false);
 
   // Create the chart once.
   useEffect(() => {
@@ -144,6 +150,7 @@ export function PriceChartBody({ panelId, params }: PanelBodyProps) {
         textColor: C.textMuted,
         fontFamily: THEME.fonts.data,
         attributionLogo: true, // Required attribution for lightweight-charts (Apache-2.0 NOTICE)
+        panes: { separatorColor: C.border, separatorHoverColor: C.borderStrong },
       },
       grid: {
         vertLines: { color: C.border + PRICE_CHART.gridOpacityHex },
@@ -195,7 +202,7 @@ export function PriceChartBody({ panelId, params }: PanelBodyProps) {
       );
     };
     chart.subscribeCrosshairMove(onMove);
-    chartRef.current = { chart, candles, volume };
+    chartRef.current = { chart, candles, volume, plots: new ChartPlots(chart, candles) };
     return () => {
       chart.unsubscribeCrosshairMove(onMove);
       chart.remove();
@@ -224,53 +231,86 @@ export function PriceChartBody({ panelId, params }: PanelBodyProps) {
     return () => window.removeEventListener(PANEL_COMMAND_EVENT, onCommand);
   }, [panelId]);
 
+  // Indicator choice changed: redraw the plots on the bars already loaded.
+  useEffect(() => {
+    selectionRef.current = selection;
+    const refs = chartRef.current;
+    const ctx = plotCtxRef.current;
+    if (!refs || !ctx || !barsRef.current.length) return;
+    const bars = barsRef.current;
+    refs.plots.draw(
+      buildPlots(bars, ctx, selection.overlays, selection.panes),
+      bars.map((b) => b.ts),
+      INTERVAL_SECONDS[ctx.interval] * 1000,
+      priceDecimals(bars[bars.length - 1]!.close),
+    );
+  }, [selection]);
+
   // History, then live updates, for the current symbol + interval while visible.
   useEffect(() => {
     if (!visible) return;
-    let cancelled = false;
-    let unsubscribe: (() => void) | null = null;
-    const intervalSec = INTERVAL_SECONDS[interval];
+    const intervalMs = INTERVAL_SECONDS[interval] * 1000;
+    let plotTimer: ReturnType<typeof setTimeout> | null = null;
+    const plotsFor = (bars: Candle[], ctx: PlotContext) =>
+      buildPlots(bars, ctx, selectionRef.current.overlays, selectionRef.current.panes);
 
-    fetchCandles(symbol, interval)
-      .then((history) => {
+    const stop = openCandleFeed(symbol, interval, {
+      onHistory: (history, bars) => {
         const refs = chartRef.current;
-        if (cancelled || !refs) return;
-        const bars = history.candles;
+        if (!refs) return;
+        barsRef.current = bars;
+        const ctx: PlotContext = { interval, assetClass: history.assetClass };
+        plotCtxRef.current = ctx;
         const decimals = priceDecimals(bars[bars.length - 1]?.close ?? 1);
         refs.candles.applyOptions({
           priceFormat: { type: 'price', precision: decimals, minMove: 10 ** -decimals },
         });
         refs.candles.setData(bars.map(toBar));
         refs.volume.setData(bars.map(toVolume));
+        refs.plots.draw(
+          plotsFor(bars, ctx),
+          bars.map((b) => b.ts),
+          intervalMs,
+          decimals,
+        );
         refs.chart.timeScale().setVisibleLogicalRange({
           from: bars.length - PRICE_CHART.initialVisibleBars,
           to: bars.length + PRICE_CHART.rightOffsetBars,
         });
-        lastBar.current = bars[bars.length - 1];
-        setLoad({ key, ok: true, name: history.name, stale: history.stale, last: lastBar.current });
-
-        unsubscribe = subscribeTrades(symbol, (batch) => {
-          const r = applyTradeBatch(lastBar.current, batch, intervalSec);
-          const current = chartRef.current;
-          if (!r || !current) return;
-          lastBar.current = r.bar;
-          current.candles.update(toBar(r.bar));
-          current.volume.update(toVolume(r.bar));
-          setLive({ key, bar: r.bar });
-        });
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
         setLoad({
           key,
-          ok: false,
-          error: err instanceof HistoryError ? err : new HistoryError('network'),
+          ok: true,
+          name: history.name,
+          stale: history.stale,
+          last: bars[bars.length - 1],
         });
-      });
+      },
+      onBar: (bar, _isNew, bars) => {
+        const refs = chartRef.current;
+        if (!refs) return;
+        refs.candles.update(toBar(bar));
+        refs.volume.update(toVolume(bar));
+        setLive({ key, bar });
+        if (plotTimer) return;
+        plotTimer = setTimeout(() => {
+          plotTimer = null;
+          const ctx = plotCtxRef.current;
+          if (!ctx || !chartRef.current) return;
+          chartRef.current.plots.update(
+            plotsFor(bars, ctx),
+            bars.map((b) => b.ts),
+            intervalMs,
+          );
+        }, PRICE_CHART.indicatorThrottleMs);
+      },
+      onError: (error) => setLoad({ key, ok: false, error }),
+    });
 
     return () => {
-      cancelled = true;
-      unsubscribe?.();
+      stop();
+      if (plotTimer) clearTimeout(plotTimer);
+      barsRef.current = [];
+      plotCtxRef.current = null;
     };
   }, [symbol, interval, key, visible, retry]);
 
@@ -280,9 +320,24 @@ export function PriceChartBody({ panelId, params }: PanelBodyProps) {
   const decimals = priceDecimals(legendBar?.close ?? 1);
   const change =
     legendBar && legendBar.open ? (legendBar.close - legendBar.open) / legendBar.open : 0;
+  const activeCount = selection.overlays.length + selection.panes.length;
 
   const chooseInterval = (iv: (typeof CANDLE_INTERVALS)[number]) => {
     if (api) setPanelSettings(api, panelId, { interval: iv, intervalFor: params.timeframe });
+  };
+  const toggleOverlay = (id: ChartOverlayId) => {
+    if (!api) return;
+    const next = selection.overlays.includes(id)
+      ? selection.overlays.filter((o) => o !== id)
+      : [...selection.overlays, id];
+    setPanelSettings(api, panelId, { overlays: next, panes: selection.panes });
+  };
+  const togglePane = (id: ChartPaneId) => {
+    if (!api) return;
+    const next = selection.panes.includes(id)
+      ? selection.panes.filter((p) => p !== id)
+      : [...selection.panes, id];
+    setPanelSettings(api, panelId, { overlays: selection.overlays, panes: next });
   };
 
   return (
@@ -304,6 +359,43 @@ export function PriceChartBody({ panelId, params }: PanelBodyProps) {
             </button>
           ))}
         </div>
+        <button
+          ref={menuRef}
+          type="button"
+          className="tcc-seg rounded px-1.5 py-0.5"
+          data-active={menuOpen || undefined}
+          aria-haspopup="menu"
+          onClick={() => setMenuOpen((o) => !o)}
+        >
+          {CHART_INDICATOR_TEXT.button}
+          {activeCount ? ` · ${activeCount}` : ''}
+        </button>
+        <Popover
+          anchorRef={menuRef}
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          width={MENUS.width}
+        >
+          <MenuHeading>{CHART_INDICATOR_TEXT.overlaysHeading}</MenuHeading>
+          {CHART_OVERLAYS.map((id) => (
+            <MenuItem
+              key={id}
+              label={CHART_INDICATOR_TEXT.overlays[id]}
+              checked={selection.overlays.includes(id)}
+              onSelect={() => toggleOverlay(id)}
+            />
+          ))}
+          <MenuSeparator />
+          <MenuHeading>{CHART_INDICATOR_TEXT.panesHeading}</MenuHeading>
+          {CHART_PANES.map((id) => (
+            <MenuItem
+              key={id}
+              label={CHART_INDICATOR_TEXT.panes[id]}
+              checked={selection.panes.includes(id)}
+              onSelect={() => togglePane(id)}
+            />
+          ))}
+        </Popover>
         {legendBar && (
           <div className="flex flex-wrap gap-x-2" style={{ color: themeColor('textMuted') }}>
             <span style={{ color: themeColor('text') }}>

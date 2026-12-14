@@ -1,0 +1,3 @@
+# Reference-value generator for the indicator parity tests (dev only; not used by the app).
+TA-Lib==0.8.4
+numpy==2.5.5

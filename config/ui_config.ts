@@ -49,6 +49,23 @@ export const PRICE_CHART = {
   volumeOpacityHex: '66', // Appended to the up/down color for volume bars
   gridOpacityHex: '55', // Appended to the border color for grid lines
   searchDebounceMs: 200, // Subject picker symbol search
+  indicatorPaneStretch: 0.35, // Each indicator pane's height relative to the price pane (1)
+  indicatorThrottleMs: 500, // Recompute live indicator values at most this often
+  maxLiveBars: 3000, // Oldest bars are dropped from memory past this while streaming
+} as const;
+
+export const NUMBER_FORMAT = {
+  compactFrom: 10_000, // Plain numbers at or above this magnitude show as 12.3K / 4.5M
+  minSignificant: 3, // Price-unit readings smaller than the price precision keep this many digits
+} as const;
+
+// Technical Sentiment panel.
+export const TECHNICAL_PANEL = {
+  recomputeThrottleMs: 1000, // Live readings refresh at most this often
+  compactWidth: 420, // Below this panel width, readings show without the detail column
+  tallyBar: { width: 64, height: 4 }, // Bullish/neutral/bearish bar in the panel header (px)
+  groupTallyBar: { width: 40, height: 3 }, // Same, next to each group heading (px)
+  changesMaxHeight: 52, // "Changed in the last N bars" strip scrolls beyond this (px, ~3 lines)
 } as const;
 
 // Layout undo/redo (Ctrl+Z / Ctrl+Shift+Z) in the panel workspace.

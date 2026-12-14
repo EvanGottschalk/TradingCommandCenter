@@ -30,3 +30,28 @@ export const THEME = {
 } as const;
 
 export type ThemeColor = keyof typeof THEME.colors;
+
+// Price Chart indicator line colors (used directly by the chart canvas, not as CSS variables).
+export const INDICATOR_COLORS = {
+  emaStack: ['#ffd23f', '#4da3ff', '#b07cff', '#e6edf3'], // Matches INDICATOR_PARAMS.emaStack order
+  bollinger: '#4da3ff',
+  bollingerMiddle: '#4da3ff88',
+  keltner: '#b07cff',
+  vwap: '#ffb84d',
+  vwapBands: '#ffb84d66',
+  supertrendUp: '#3ee68a',
+  supertrendDown: '#ff4d6d',
+  ichimokuTenkan: '#4da3ff',
+  ichimokuKijun: '#ff4d6d',
+  ichimokuSpanA: '#3ee68a99',
+  ichimokuSpanB: '#ff4d6d99',
+  pivot: '#7d8a99',
+  support: '#3ee68a',
+  resistance: '#ff4d6d',
+  oscillator: '#3ee6c1', // Main line in indicator panes (RSI, MACD, %K, ADX, ATR, OBV)
+  oscillatorSignal: '#ffb84d', // Signal / %D / −DI
+  oscillatorAlt: '#7c5cff', // +DI
+  guide: '#4c5866', // Overbought / oversold / zero guide lines
+  histogramUp: '#3ee68a88',
+  histogramDown: '#ff4d6d88',
+} as const;

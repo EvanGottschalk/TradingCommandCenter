@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 complete (2026-12-14); Phase 3 next. See §15 for the progress log.
+**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 complete (2026-12-14); Phase 3 complete (2026-12-14); Phase 4 next. See §15 for the progress log.
 **Date:** 2026-12-08
 **Scope:** App foundation, the **Analysis** section (built as an Adobe Premiere Pro–style modular panel system), and the **Forecast Tool**, which is a *panel type* rather than its own section (see `App Initial Description.md`). Trade execution and automation are out of scope for this plan, but the architecture leaves room for them (see §9).
 
@@ -573,3 +573,23 @@ Details: `Features/2 - Market Data & Price Chart.md`.
 - **TanStack Query not adopted yet** (simple de-duplicated fetch for now).
 - **Equities (Alpaca) untested live** — no keys yet. Polygon not implemented.
 - Binance perps data (funding/OI) deferred to the Derivatives panel (Phase 4).
+
+### Phase 3: TA engine (complete, 2026-12-14)
+
+Details: `Features/3 - Technical Analysis.md`.
+
+**Delivered:**
+- Indicator library in `packages/core/src/indicators`: everything in §5.1 except cumulative volume delta (needs trade sides). Readings engine `packages/core/src/technical.ts` with signal/state tags and "what changed".
+- Price Chart *Indicators* menu: 8 overlays (EMA stack, VWAP ±σ, Bollinger, Keltner, Supertrend, Ichimoku, pivots, S/R) and 6 panes (RSI, MACD, Stoch RSI, ADX/DMI, ATR, OBV), saved per panel, updated live.
+- **Technical Sentiment** panel: 26 readings in 6 groups, tally bars, changes in the last 3 bars, live refresh.
+- Shared candle feed (`lib/market/candle-feed.ts`) used by both panels.
+
+**Verified (done-when: "all indicators match reference values within tolerance"):**
+- 44 parity cases at 1e-9 relative tolerance: TA-Lib 0.8.4 for the indicators it has, independent NumPy implementations for the rest (`scripts/reference/`).
+- `npm run check` (130 tests), Prettier, `next build` pass.
+- In Chrome: overlays/panes on BTC and ETH; levels labelled; Technical Sentiment follows the red link (BTC → ETH); compact layout; with Docker + worker, RSI/MACD panes and the readings update live; no console errors.
+
+**Changes from the plan:**
+- Readings are **raw** this phase, as planned; group/market readings wait for Phase 4 scoring.
+- Neutral midpoints instead of TA-Lib's 0 for flat windows; bias-corrected Hurst (see the feature doc §4).
+- CVD deferred (needs trade sides from the worker).
