@@ -1,6 +1,6 @@
 # App Full Description
 
-**Last updated:** 2026-12-09 (end of Phase 0. Most features below are planned; see "Status")
+**Last updated:** 2026-12-12 (end of Phase 1. Most features below are planned; see "Status")
 
 ## What TradingCommandCenter is
 
@@ -59,7 +59,7 @@ Market Pulse, Group Heatmap, Watchlist / Screener, Price Chart, Technical Sentim
 | Area | Status |
 |---|---|
 | Foundation (monorepo, config system, database schema, worker, health checks) | **Built** (Phase 0) |
-| App shell + panel & workspace system | Planned, Phase 1 |
+| App shell + panel & workspace system | **Built** (Phase 1; panel contents arrive in later phases) |
 | Market data, live charts | Planned, Phase 2 |
 | Technical analysis | Planned, Phase 3 |
 | Scores and groups | Planned, Phase 4 |

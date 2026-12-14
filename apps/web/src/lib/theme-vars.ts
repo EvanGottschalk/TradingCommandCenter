@@ -1,21 +1,26 @@
-import type { CSSProperties } from 'react';
 import { THEME } from '@tcc/config/theme';
+import { PANEL_CHROME } from '@tcc/config/ui_config';
 
 const toKebab = (s: string) => s.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`);
 
 /**
- * Turn config/theme.ts into CSS custom properties, e.g. colors.textMuted → --tcc-color-text-muted.
- * Applied on <html> so every stylesheet and component can use var(--tcc-…).
+ * config/theme.ts as CSS custom properties, e.g. colors.textMuted → --tcc-color-text-muted.
+ * Rendered as a `:root { … }` <style> tag in layout.tsx. A stylesheet (not an inline style) so
+ * dockview copies it into popped-out panel windows.
  */
-export function themeCssVars(): CSSProperties {
-  const vars: Record<string, string> = {};
+export function themeCssText(): string {
+  const decls: string[] = [];
   for (const [key, value] of Object.entries(THEME.colors)) {
-    vars[`--tcc-color-${toKebab(key)}`] = value;
+    decls.push(`--tcc-color-${toKebab(key)}: ${value};`);
   }
   for (const [key, value] of Object.entries(THEME.fonts)) {
-    vars[`--tcc-font-${toKebab(key)}`] = value;
+    decls.push(`--tcc-font-${toKebab(key)}: ${value};`);
   }
-  return vars as CSSProperties;
+  // Panel-system sizes from config/ui_config.ts, used by the dockview theme in globals.css.
+  decls.push(`--tcc-dock-tabs-height: ${PANEL_CHROME.tabsHeight}px;`);
+  decls.push(`--tcc-dock-tab-font-size: ${PANEL_CHROME.tabFontSize}px;`);
+  decls.push(`--tcc-dock-radius: ${PANEL_CHROME.borderRadius}px;`);
+  return `:root { ${decls.join(' ')} }`;
 }
 
 /** Shorthand for referencing a theme color variable in inline styles. */

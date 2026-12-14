@@ -10,7 +10,7 @@ loadEnvConfig(monorepoRoot);
 
 const nextConfig: NextConfig = {
   // Workspace packages ship TypeScript source; Next compiles them.
-  transpilePackages: ['@tcc/config', '@tcc/core'],
+  transpilePackages: ['@tcc/config', '@tcc/core', '@tcc/data'],
   turbopack: {
     root: monorepoRoot,
   },

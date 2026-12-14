@@ -1,6 +1,6 @@
 # 1 - Panel & Workspace System
 
-**Status:** Planned (not yet built). Scheduled for Phase 1 of `Plans/1 - Initial Development Plan.md`.
+**Status:** Built (Phase 1, 2026-12-12). Panel bodies are placeholders ("Coming in Phase N") until their phases land. See §4.9 for where the code lives and §5 for what's still open.
 **Reference app:** Adobe Premiere Pro (panel behavior, workspace menu and keyboard shortcuts).
 
 ---
@@ -67,7 +67,7 @@ Each panel type gets its own `Features/` document once it is built. This documen
 ### 3.4 Docking (Premiere-style)
 
 - **Drag a tab** and drop zones light up: center = add as a tab in that frame; top/bottom/left/right edge = split the frame.
-- **Ctrl-drag** a tab (or *Undock Panel*) to make the panel float.
+- *Undock Panel* (☰ menu) makes the panel float. (Premiere's Ctrl-drag-to-float isn't supported by dockview; floating panels can be dragged back into the grid.)
 - **Pop Out to New Window** moves the panel into its own browser window.
 - **Splitters** between frames resize them; each panel type has a minimum size.
 - **Maximize:** `` ` `` maximizes the panel under the mouse to fill the section; press again to restore.
@@ -81,11 +81,12 @@ A workspace is a saved layout: which panels are open, their subjects, timeframes
 - *Save Changes to this Workspace*;
 - *Save as New Workspace…*;
 - *Reset to Saved Layout* (Alt+Shift+0);
+- *Reset to Factory Layout* (built-in workspaces only: rebuilds it from `config/workspaces.ts` and saves that);
 - *Edit Workspaces…* (rename, reorder, delete, show or hide in the menu; the order sets the Alt+Shift+N numbers).
 
 **Window menu:** lists every panel type and marks the ones already open. Choosing a type opens a **new instance** docked next to the active frame.
 
-**Built-in workspaces** (editable; *Reset to Saved Layout* on a built-in restores its factory layout):
+**Built-in workspaces** (editable; *Reset to Factory Layout* restores the original):
 
 | Alt+Shift+ | Workspace | Purpose |
 |---|---|---|
@@ -128,7 +129,7 @@ Low priority. Mobile shows one panel at a time, chosen from the current workspac
 
 ### 4.1 Libraries
 
-- **dockview** (React): docking layout, tab groups, drop zones, floating groups, pop-out windows, layout serialization to JSON.
+- **dockview-react** (the `dockview` package no longer ships React bindings): docking layout, tab groups, drop zones, floating groups, pop-out windows, layout serialization to JSON. We use only the free (MIT) features. dockview's `layoutHistory` (undo/redo) is in the paid `dockview-enterprise`, so undo/redo is our own snapshot stack (§4.7).
 - **Zustand:** workspace state, link bus, shortcut state.
 - **TanStack Query + SSE:** panel data, deduplicated per subject.
 
@@ -180,7 +181,7 @@ The shell knows nothing about specific panel types, so adding a type means addin
 
 ### 4.4 Link bus
 
-A Zustand store maps `linkColor → Subject`. When a linked panel selects a subject, it publishes to its color, and every panel on that color re-reads its subject from the bus. Pop-out windows sync through a `BroadcastChannel`.
+Each panel's dockview params are the source of truth for its subject. A Zustand store (`link-bus.ts`) remembers each color's current subject. When a linked panel selects a subject, it is written to every panel on that color (`panel.api.updateParameters`). A panel that joins a color adopts that color's subject. Popped-out windows are rendered by the same React tree (dockview portals into the pop-out window), so they share the bus with no extra syncing.
 
 ### 4.5 Shortcut layer
 
@@ -198,8 +199,22 @@ A Zustand store maps `linkColor → Subject`. When a linked panel selects a subj
 
 ### 4.7 Persistence
 
-- Workspaces, the user's shortcut overrides and the current-workspace pointer are stored in Postgres per user.
-- The live (unsaved) workspace is auto-saved to localStorage so a page reload doesn't lose work.
+- Workspaces, the user's shortcut overrides and the current-workspace pointer are stored in Postgres per user (`/api/workspaces`, `/api/preferences`), mirrored to localStorage.
+- If the API/database is unreachable, the app keeps working from localStorage and shows a **Local only** chip in the top bar; it switches back once a save succeeds.
+- The live (unsaved) layout of each workspace is auto-saved to localStorage, so reloads and switching away don't lose work. "Modified" compares structure and panel settings, not sizes or active tabs.
+- Built-in workspaces start with no saved layout; the first time one opens it is built from its recipe and that becomes its saved layout.
+- **Undo/redo:** after each change settles (debounced), the layout is snapshotted. Ctrl+Z / Ctrl+Shift+Z step through the snapshots (max `LAYOUT_HISTORY.maxSteps`). History resets when a different workspace is loaded.
+
+### 4.9 Code map
+
+| Path (`apps/web/src/…`) | Role |
+|---|---|
+| `components/shell/` | `AppShell` (global shortcuts, modals, toast), `LeftRail`, `CommandPalette`, `ShortcutEditor`, `SettingsView` |
+| `components/workspace/` | `SectionWorkspace` (init + desktop/mobile switch), `DockArea` (dockview host), `TopBar` (Workspace + Window menus), `WorkspaceDialogs`, `MobileWorkspace` |
+| `components/panels/` | `PanelFrame` (header + body), `PanelHeader`, `PanelTab`, `SubjectPicker`, `registry.tsx` (`PANEL_BODIES` → add real bodies here), `PlaceholderBody` |
+| `lib/workspace/` | `store.ts` (workspaces, modified, undo), `dock.ts` (dockview helpers), `link-bus.ts`, `layout.ts`, `subject.ts`, `storage.ts`, `prefs.ts` |
+| `lib/shortcuts/` | `keys.ts` (combo parsing), `bindings.ts` (defaults + overrides), `handler.ts` (actions, cursor tracking, per-window listeners) |
+| `app/api/workspaces`, `app/api/preferences` | zod-validated routes over `packages/data/src/repositories.ts` |
 
 ### 4.8 Config files
 
@@ -215,5 +230,8 @@ A Zustand store maps `linkColor → Subject`. When a linked panel selects a subj
 ## 5. Open items
 
 - Verify the shortcut table against Premiere Pro's current defaults (Windows + Mac).
+- *Panel Group Settings* (from the ☰ menu spec) is not built yet.
+- Pop-out windows: the browser may block them; the user then sees a toast. Not yet tested across multiple monitors.
+- Per-type panel settings schemas (zod) arrive with each real panel body.
 - Decide whether to offer timeframe linking per panel later.
 - Consider a desktop wrapper (Tauri/Electron) later, for exact Premiere shortcut parity and better multi-monitor handling.

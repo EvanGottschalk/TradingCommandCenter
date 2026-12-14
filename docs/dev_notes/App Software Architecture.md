@@ -99,18 +99,24 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 
 ## 5. Web app (`apps/web`)
 
-- Next.js 16 App Router under `src/app`, with Turbopack. `transpilePackages: ['@tcc/config', '@tcc/core']` because workspace packages ship TypeScript source.
-- **Theme plumbing:** `src/lib/theme-vars.ts` converts `config/theme.ts` into CSS custom properties (`--tcc-color-*`, `--tcc-font-*`), set on `<html>` in `layout.tsx`. Components use `themeColor()` / `themeFont()`; `globals.css` only references the variables. No colors are hardcoded.
-- **Routes (Phase 0):**
+- Next.js 16 App Router under `src/app`, with Turbopack. `transpilePackages: ['@tcc/config', '@tcc/core', '@tcc/data']` because workspace packages ship TypeScript source.
+- **Env loading:** `scripts/next.ts` (the `dev`/`start` launcher) loads the monorepo-root `.env` before spawning Next, so API routes see `DATABASE_URL` etc. (Next resets `process.env` to its own startup snapshot, so loading only in `next.config.ts` is not enough at runtime.)
+- **Theme plumbing:** `src/lib/theme-vars.ts` converts `config/theme.ts` (plus panel sizes from `ui_config.ts`) into CSS custom properties (`--tcc-color-*`, `--tcc-font-*`, `--tcc-dock-*`), emitted as a `:root {}` `<style>` in `layout.tsx` so popped-out panel windows get them too. Components use `themeColor()` / `themeFont()`; `globals.css` only references the variables (including the dockview `--dv-*` overrides). No colors are hardcoded.
+- **Server DB access:** `src/server/db.ts` keeps one postgres.js pool per process (on `globalThis`, survives hot reload) and the single local user's id. Returns null when `DATABASE_URL` is unset → API answers 503 → the client falls back to localStorage.
+- **Routes:**
 
 | Route | File | Notes |
 |---|---|---|
-| `/` | `src/app/page.tsx` | Temporary placeholder. Replaced by the app shell in Phase 1. |
+| `/` | `src/app/page.tsx` | Redirects to `/analysis` (`DEFAULT_SECTION_HREF`) |
+| `/analysis`, `/settings` | `src/app/(shell)/…` | Inside the app shell (left rail + modals) |
+| `/api/workspaces` | `src/app/api/workspaces/route.ts` | GET `?section=` → `{ workspaces }`; PUT `{ section, workspaces }` replaces the set |
+| `/api/preferences` | `src/app/api/preferences/route.ts` | GET → `{ preferences }`; PUT saves shortcut overrides + current workspaces |
+| `/popout.html` | `public/popout.html` | Empty host page for popped-out panels |
 | `/api/health` | `src/app/api/health/route.ts` | `{ service, status, time }` |
 | `/robots.txt`, `/sitemap.xml`, `/manifest.webmanifest` | `robots.ts`, `sitemap.ts`, `manifest.ts` | From `site_metadata.ts`. Robots disallow everything while TCC is private. |
 | 404 / error / loading | `not-found.tsx`, `error.tsx`, `loading.tsx` | Copy from `site_metadata.ts` |
 
-- *(planned, Phase 1)* App shell, dockview panel system, workspaces, link-color bus and the shortcut layer. See `Features/1 - Panel & Workspace System.md`.
+- **Panel system (Phase 1):** app shell, dockview panel system, workspaces, link-color bus and shortcut layer. Code map and design: `Features/1 - Panel & Workspace System.md` §4.
 
 ## 6. Worker (`apps/worker`)
 
@@ -131,12 +137,15 @@ Postgres 17 + TimescaleDB (Docker image `timescale/timescaledb:latest-pg17`). Dr
 | `user_preferences` | Shortcut overrides, current workspace per section, theme |
 | `assets` | Asset registry (`symbol` + `asset_class` unique; price-of-record venue) |
 | `asset_groups` / `asset_group_members` | Built-in sector groups (`owner_user_id` null) and user groups; optional fixed weights |
-| `workspaces` | Saved panel layouts: dockview layout JSON + `PanelInstance[]`, sort order (Alt+Shift+N), built-in key |
+| `workspaces` | Saved panel layouts: dockview layout JSON (null = built-in not yet opened) + derived `PanelInstance[]`, sort order (Alt+Shift+N), built-in key, `hidden` |
 | `candles_1m` | 1-minute OHLCV per asset + venue; PK `(asset_id, venue, ts)`; **TimescaleDB hypertable** on `ts` |
 
 **Migrations** (`packages/data/drizzle/`):
 - `0000_*.sql`: generated from the schema.
 - `0001_timescale_hypertable.sql`: custom; enables the extension and creates the hypertable.
+- `0002_*.sql`: workspace `hidden` column; `layout` and `saved_at` nullable.
+
+**Repositories** (`src/repositories.ts`, used by the web API): `ensureLocalUser`, `listWorkspaces`, `replaceWorkspaces` (transactional replace-set per user + section), `getPreferences`, `savePreferences`.
 
 Generate new migrations with `npm run db:generate`. Apply them with `npm run db:migrate` (needs Docker running and `.env` filled).
 

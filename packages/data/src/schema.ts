@@ -114,13 +114,15 @@ export const workspaces = pgTable(
     name: text('name').notNull(),
     /** Menu order; drives the Alt+Shift+N shortcut number. */
     sortOrder: integer('sort_order').notNull(),
+    /** Hidden from the Workspace menu (still saved). */
+    hidden: boolean('hidden').notNull().default(false),
     /** Key of the built-in workspace in config/workspaces.ts this was created from, if any. */
     builtInKey: text('built_in_key'),
-    /** Serialized dockview layout (dockview toJSON()). */
-    layout: jsonb('layout').$type<unknown>().notNull(),
-    /** PanelInstance[] (type, subject, timeframe, link color, settings). */
+    /** Saved dockview layout (dockview toJSON()); panel params hold each PanelInstance. null = never saved. */
+    layout: jsonb('layout').$type<unknown>(),
+    /** PanelInstance[] derived from the layout, for querying without parsing dockview JSON. */
     panels: jsonb('panels').$type<unknown[]>().notNull(),
-    savedAt: timestamp('saved_at', { withTimezone: true }).notNull().defaultNow(),
+    savedAt: timestamp('saved_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [

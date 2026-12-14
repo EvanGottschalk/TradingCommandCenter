@@ -1,7 +1,7 @@
 @import 'tailwindcss';
 
-/* Theme colors and fonts are injected as CSS variables from config/theme.ts in layout.tsx
-   (see src/lib/theme-vars.ts). Never hardcode colors here. */
+/* Theme colors and fonts come from config/theme.ts as CSS variables (--tcc-color-*, --tcc-font-*),
+   injected by layout.tsx (src/lib/theme-vars.ts). Never hardcode colors here. */
 
 html,
 body {
@@ -9,4 +9,161 @@ body {
   background-color: var(--tcc-color-background);
   color: var(--tcc-color-text);
   font-family: var(--tcc-font-display);
+}
+
+/* ------------------------------------------------------------------------------------------
+   Panel system: dockview's dark theme recolored with TCC tokens. `body` raises specificity so
+   these win over .dockview-theme-dark, and also apply inside popped-out panel windows.
+   ------------------------------------------------------------------------------------------ */
+body .dockview-theme-dark {
+  --dv-group-view-background-color: var(--tcc-color-surface);
+  --dv-tabs-and-actions-container-background-color: var(--tcc-color-background);
+  --dv-tabs-and-actions-container-height: var(--tcc-dock-tabs-height);
+  --dv-tabs-and-actions-container-font-size: var(--tcc-dock-tab-font-size);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--tcc-color-surface-raised);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--tcc-color-background);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--tcc-color-surface);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--tcc-color-background);
+  --dv-activegroup-visiblepanel-tab-color: var(--tcc-color-text);
+  --dv-activegroup-hiddenpanel-tab-color: var(--tcc-color-text-muted);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--tcc-color-text-muted);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--tcc-color-text-faint);
+  --dv-tab-divider-color: var(--tcc-color-border);
+  --dv-separator-border: var(--tcc-color-border);
+  --dv-paneview-header-border-color: var(--tcc-color-border);
+  --dv-paneview-active-outline-color: var(--tcc-color-accent);
+  --dv-drag-over-background-color: var(--tcc-color-accent-soft);
+  --dv-drag-over-border-color: var(--tcc-color-accent);
+  --dv-edge-dock-indicator-color: var(--tcc-color-accent);
+  --dv-sash-color: transparent;
+  --dv-active-sash-color: var(--tcc-color-accent);
+  --dv-icon-hover-background-color: var(--tcc-color-surface-hover);
+  --dv-floating-box-shadow: 0 16px 48px var(--tcc-color-shadow);
+  --dv-floating-border: 1px solid var(--tcc-color-border-strong);
+  --dv-context-menu-background-color: var(--tcc-color-surface-raised);
+  --dv-context-menu-color: var(--tcc-color-text);
+  --dv-scrollbar-background-color: var(--tcc-color-border-strong);
+  --dv-tabs-container-scrollbar-color: var(--tcc-color-border-strong);
+  --dv-border-radius: var(--tcc-dock-radius);
+  background-color: var(--tcc-color-background);
+}
+
+/* Active frame: a faint accent line on its tab strip, like Premiere's highlighted panel. */
+body .dockview-theme-dark .dv-groupview.dv-active-group > .dv-tabs-and-actions-container {
+  box-shadow: inset 0 -1px 0 var(--tcc-color-accent-soft);
+}
+body .dockview-theme-dark .dv-groupview {
+  border: 1px solid var(--tcc-color-border);
+}
+body .dockview-theme-dark .dv-groupview.dv-active-group {
+  border-color: var(--tcc-color-border-strong);
+}
+
+/* ------------------------------------------------------------------------------------------
+   Shared controls
+   ------------------------------------------------------------------------------------------ */
+.tcc-chip {
+  border: 1px solid var(--tcc-color-border);
+  background: var(--tcc-color-surface-raised);
+  color: var(--tcc-color-text);
+  transition:
+    border-color 120ms,
+    background 120ms;
+}
+.tcc-chip:hover {
+  border-color: var(--tcc-color-border-strong);
+  background: var(--tcc-color-surface-hover);
+}
+
+.tcc-icon-button {
+  color: var(--tcc-color-text-muted);
+  transition:
+    color 120ms,
+    background 120ms;
+}
+.tcc-icon-button:hover:not(:disabled) {
+  color: var(--tcc-color-text);
+  background: var(--tcc-color-surface-hover);
+}
+
+.tcc-menu-item {
+  color: var(--tcc-color-text);
+}
+.tcc-menu-item:hover:not(:disabled),
+.tcc-menu-item:focus-visible {
+  background: var(--tcc-color-accent-soft);
+  outline: none;
+}
+
+.tcc-input {
+  border: 1px solid var(--tcc-color-border-strong);
+  background: var(--tcc-color-background);
+  color: var(--tcc-color-text);
+  outline: none;
+}
+.tcc-input:focus {
+  border-color: var(--tcc-color-accent);
+}
+
+.tcc-button {
+  border: 1px solid var(--tcc-color-border-strong);
+  background: var(--tcc-color-surface-raised);
+  color: var(--tcc-color-text);
+}
+.tcc-button:hover:not(:disabled) {
+  background: var(--tcc-color-surface-hover);
+}
+.tcc-button-primary {
+  border: 1px solid var(--tcc-color-accent);
+  background: var(--tcc-color-accent-soft);
+  color: var(--tcc-color-accent);
+}
+.tcc-button-primary:hover:not(:disabled) {
+  background: var(--tcc-color-accent);
+  color: var(--tcc-color-background);
+}
+
+/* Left rail */
+.tcc-rail-item {
+  color: var(--tcc-color-text-muted);
+  transition:
+    color 120ms,
+    background 120ms,
+    box-shadow 120ms;
+}
+.tcc-rail-item:hover:not([data-disabled]) {
+  color: var(--tcc-color-text);
+  background: var(--tcc-color-surface-hover);
+}
+.tcc-rail-item[data-active] {
+  color: var(--tcc-color-accent);
+  background: var(--tcc-color-accent-soft);
+  box-shadow: inset 2px 0 0 var(--tcc-color-accent);
+}
+.tcc-rail-item[data-disabled] {
+  color: var(--tcc-color-text-faint);
+  cursor: not-allowed;
+}
+
+/* Panel tabs */
+.tcc-tab {
+  font-size: var(--tcc-dock-tab-font-size);
+  user-select: none;
+}
+.tcc-tab-subject {
+  color: var(--tcc-color-text-faint);
+  font-family: var(--tcc-font-data);
+  font-size: 10px;
+}
+.tcc-tab-close {
+  color: var(--tcc-color-text-faint);
+  opacity: 0;
+}
+.dv-tab:hover .tcc-tab-close,
+.dv-active-tab .tcc-tab-close {
+  opacity: 1;
+}
+.tcc-tab-close:hover {
+  color: var(--tcc-color-text);
+  background: var(--tcc-color-surface-hover);
 }

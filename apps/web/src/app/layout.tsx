@@ -1,7 +1,8 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import 'dockview-react/dist/styles/dockview.css';
 import * as SITE from '@tcc/config/site_metadata';
-import { themeCssVars } from '@/lib/theme-vars';
+import { themeCssText } from '@/lib/theme-vars';
 import './globals.css';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || SITE.SITE_URL;
@@ -50,7 +51,11 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang={SITE.SITE_HTML_LANG} style={themeCssVars()}>
+    <html lang={SITE.SITE_HTML_LANG}>
+      <head>
+        {/* Theme tokens as a stylesheet so popped-out panel windows receive them too. */}
+        <style>{themeCssText()}</style>
+      </head>
       <body className="antialiased">{children}</body>
     </html>
   );

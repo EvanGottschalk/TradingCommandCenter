@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 next. See §15 for the progress log.
+**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 next. See §15 for the progress log.
 **Date:** 2026-12-08
 **Scope:** App foundation, the **Analysis** section (built as an Adobe Premiere Pro–style modular panel system), and the **Forecast Tool**, which is a *panel type* rather than its own section (see `App Initial Description.md`). Trade execution and automation are out of scope for this plan, but the architecture leaves room for them (see §9).
 
@@ -523,5 +523,29 @@ Each phase ends in a runnable app and updated `docs/dev_notes` (architecture doc
 - **TypeScript 6.0 instead of 7.** typescript-eslint and eslint-config-next don't support TS ≥ 6.1 yet.
 - **ESLint 9.** ESLint 10 is not yet confirmed to work with eslint-config-next.
 - **Config is imported as the `@tcc/config/<file>` workspace package** instead of an `@config/*` path alias. It resolves the same way in Next.js, tsx, Vitest and drizzle-kit.
-- **Docker-dependent steps not yet run.** Docker Desktop was not running, so `infra:up` and `db:migrate` haven't been run. Migrations are generated and ready.
+- **Docker-dependent steps:** done 2026-12-12. `infra:up` brought up healthy containers, and `db:migrate` created all 7 tables plus the `candles_1m` hypertable (TimescaleDB 2.32.3). The worker `/health` reported `ok` for both the database and Redis.
 - **Port 18000 conflict.** Another local project already listened on 18000. Resolved 2026-12-10: the web app and worker now add 10 and retry when their port is taken (`DEV_PORT_STEP`, `@tcc/node-utils`).
+
+### Phase 1: App shell + panel system (complete, 2026-12-12)
+
+**Delivered:**
+- App shell: left rail (Analysis; Trade/Automation disabled "Coming later"; Settings), `/` → `/analysis` redirect, Settings page (shortcut editor, reset all workspaces).
+- dockview panel workspace themed from `config/theme.ts`: all 16 panel types (placeholder bodies), multiple instances per type, tabs with link color + subject, panel header (subject picker, timeframe, link color, ☰ menu: Maximize, Undock, Pop Out, Close Others, Close).
+- Workspaces: 6 built-ins from `config/workspaces.ts`; Workspace menu (switch, Save Changes, Save as New, Reset to Saved, Reset to Factory, Edit Workspaces: rename/reorder/hide/delete); unsaved-changes dot; live layouts survive reloads and switching.
+- Window menu (open a new instance of any type), Ctrl+K command palette (send asset/group to the active panel, open panel, switch workspace).
+- Link-color bus; Premiere-style shortcut layer (`` ` `` under cursor, Shift+`` ` ``, Alt+Shift+N, Shift+N, Ctrl+Z/Ctrl+Shift+Z, Ctrl+Alt+K editor with record/conflict/reserved-key handling); works in pop-out windows.
+- Persistence: `/api/workspaces` + `/api/preferences` (zod-validated) over new `packages/data` repositories; localStorage mirror and a "Local only" fallback. Migration `0002` (workspace `hidden` column; `layout`/`saved_at` nullable).
+- Mobile fallback: one panel at a time.
+
+**Verified:**
+- `npm run check` (typecheck + lint + 33 unit tests), Prettier, and `next build` pass.
+- API round-trips (save/list/delete workspaces, save/read preferences) against Postgres.
+- In Chrome: Day Trading renders; `` ` `` maximize/restore; Ctrl+K → ETH propagates to all red-linked panels and shows the modified dot; Ctrl+Z / Ctrl+Shift+Z; Alt+Shift+2 / Alt+Shift+1 keep unsaved changes; Workspace menu and shortcut editor open; no console errors.
+
+**Changes from the plan:**
+- **`dockview-react`** instead of `dockview` (React bindings moved to their own package).
+- **Own undo/redo.** dockview's `layoutHistory` is in the paid `dockview-enterprise`; we snapshot layouts ourselves (`LAYOUT_HISTORY` in `config/ui_config.ts`).
+- **No Ctrl-drag-to-float** (dockview doesn't support it); use *Undock Panel*.
+- **Panel Group Settings** menu item deferred.
+- **Root `.env` is loaded by the web launcher** (`apps/web/scripts/next.ts`). Next resets `process.env` to its own snapshot, so values loaded only in `next.config.ts` never reached API routes.
+- **Still to do:** verify the shortcut map against Premiere Pro's current defaults (Windows + Mac).

@@ -1,23 +1,16 @@
 # App UI Architecture
 
-**Last updated:** 2026-12-09 (end of Phase 0)
+**Last updated:** 2026-12-12 (end of Phase 1)
 
 How each part of the TCC interface connects to the others. Built parts are marked **[built]**; everything else is **[planned]** with its phase. Full panel-system details: `Features/1 - Panel & Workspace System.md`.
 
 ---
 
-## 1. Current state [built, Phase 0]
+## 1. Current state [built, Phase 1]
 
-```
-/  (temporary placeholder: app name, score-scale smoke test, link to /api/health)
-├── /api/health      JSON health report
-├── 404 page         link back to /
-└── error page       "Try again" (re-render) or link back to /
-```
+The structure in §2 is built: `/` redirects to `/analysis`; the shell, top bar, Workspace/Window menus, Ctrl+K palette, Keyboard Shortcuts editor, dockview workspace, link colors and the six built-in workspaces all work. Panel **bodies** are placeholders until their phases (chart in Phase 2, scores in 3–4, risk in 5, news in 6, forecast in 7). `/settings` holds the shortcut editor and "Reset all workspaces". 404 and error pages are unchanged from Phase 0.
 
-The placeholder is replaced by the app shell in Phase 1.
-
-## 2. Target structure [planned]
+## 2. Structure [built, Phase 1]
 
 ```
 App shell
@@ -39,7 +32,7 @@ App shell
 
 There is **no Forecast section**. Forecasting is done in the **Forecast** and **Forecast Journal** panels (decision 2026-12-09).
 
-## 3. How panels connect to each other [planned, Phase 1+]
+## 3. How panels connect to each other [link colors built in Phase 1; data flows Phase 2+]
 
 ### 3.1 Link colors (subject sync)
 
