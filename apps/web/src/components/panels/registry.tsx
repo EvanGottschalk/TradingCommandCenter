@@ -6,10 +6,12 @@ import type { ComponentType } from 'react';
 import type { PanelTypeId } from '@tcc/config/panels';
 import type { PanelParams } from '@/lib/workspace/types';
 import { BreadthBody } from './bodies/BreadthBody';
+import { CorrelationMatrixBody } from './bodies/CorrelationMatrixBody';
 import { DerivativesBody } from './bodies/DerivativesBody';
 import { GroupHeatmapBody } from './bodies/GroupHeatmapBody';
 import { MarketPulseBody } from './bodies/MarketPulseBody';
 import { PriceChartBody } from './bodies/PriceChartBody';
+import { RiskSizerBody } from './bodies/RiskSizerBody';
 import { ScorecardBody } from './bodies/ScorecardBody';
 import { ScreenerBody } from './bodies/ScreenerBody';
 import { TechnicalSentimentBody } from './bodies/TechnicalSentimentBody';
@@ -29,6 +31,8 @@ export const PANEL_BODIES: Partial<Record<PanelTypeId, ComponentType<PanelBodyPr
   scorecard: ScorecardBody,
   breadth: BreadthBody,
   derivatives: DerivativesBody,
+  riskSizer: RiskSizerBody,
+  correlationMatrix: CorrelationMatrixBody,
 };
 
 /** Renders the body registered for the panel's type (or the placeholder). */

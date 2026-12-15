@@ -24,3 +24,10 @@ Ideas and features deliberately left out of the current plan (`Plans/1 - Initial
 - Backfill historical derivatives (funding / OI) so the score backtest can include the derivatives component.
 - Retention / compression policy for the `scores` and `candles` hypertables.
 - Score weight tuning from the validation report once more regimes of live history exist (Phase 4 short-horizon IC was negative).
+
+## Risk toolkit
+- VaR backtest (count exceedances vs the confidence level) in the validation report.
+- Short-side VaR with the same three methods (today the sizer uses the parametric right tail for shorts).
+- Exchange-specific liquidation (tiered maintenance margin, fees, funding) and cross-margin mode.
+- Portfolio view: VaR of several open positions using the correlation matrix.
+- Clustered ordering (hierarchical) for the Correlation Matrix.

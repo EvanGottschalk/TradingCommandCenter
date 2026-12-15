@@ -415,6 +415,133 @@ export const DERIVATIVES_TEXT = {
   loading: 'Loading derivatives…',
 } as const;
 
+export const RISK_TEXT = {
+  loading: 'Computing risk…',
+  failed: 'Could not compute risk for this asset.',
+  unknown: 'Asset not found at any provider.',
+  needsEquities: SCORE_TEXT.needsEquities,
+  insufficientData: 'Not enough price history for risk statistics.',
+  assetOnly: 'Choose an asset.',
+  horizon: (bars: number, interval: string, span: string) => `Next ${bars} × ${interval} (${span})`,
+  /** A duration in seconds as 90m / 8h / 1.5h / 1d. */
+  span: (sec: number) =>
+    sec < 3600
+      ? `${Math.round(sec / 60)}m`
+      : sec < 86_400
+        ? `${+(sec / 3600).toFixed(1)}h`
+        : `${+(sec / 86_400).toFixed(1)}d`,
+  // Volatility
+  volatility: 'Volatility (annualized)',
+  realized: (bars: number) => `Realized ${bars}`,
+  realizedTitle: 'Close-to-close volatility of the last bars, annualized',
+  forecast: 'GARCH forecast',
+  forecastTitle: 'GARCH(1,1) forecast of the next bar’s volatility, annualized',
+  forecastFallback: 'Realized (GARCH unavailable)',
+  longRun: 'Long-run',
+  longRunTitle: 'The level GARCH volatility reverts to (the sample volatility)',
+  persistence: (p: string, halfLife: string) => `persistence ${p} · half-life ${halfLife} bars`,
+  persistenceTitle: 'α + β: how long volatility shocks last. Half-life: bars for a shock to halve.',
+  history: 'Volatility history',
+  conditional: 'GARCH',
+  realizedShort: 'Realized',
+  // Expected move
+  expectedMove: 'Expected move (1σ)',
+  expectedMoveTitle:
+    'One-sigma move over the horizon from the GARCH forecast (about 2 in 3 outcomes fall inside)',
+  range: (low: string, high: string) => `${low} – ${high}`,
+  // VaR
+  varHeading: 'Value at Risk (long, over the horizon)',
+  varTitle:
+    'VaR: the loss not exceeded with this confidence. CVaR: the average loss when it is exceeded.',
+  confidence: (pct: number) => `${pct}%`,
+  methods: {
+    historical: 'Historical',
+    parametric: 'Parametric',
+    filtered: 'Filtered hist.',
+  } as Record<string, string>,
+  methodTitles: {
+    historical: 'Empirical distribution of past moves over the same horizon',
+    parametric: 'Normal distribution with the GARCH forecast volatility',
+    filtered: 'Past shocks, rescaled to today’s volatility and simulated through the GARCH model',
+  } as Record<string, string>,
+  var: 'VaR',
+  cvar: 'CVaR',
+  // Benchmarks + performance
+  benchmarks: 'Benchmarks',
+  correlation: 'Corr',
+  beta: 'Beta',
+  benchmarkMissing: 'no data',
+  benchmarkTitle: (n: number) => `Over ${n} shared bars`,
+  performance: (bars: number, interval: string) => `Performance (last ${bars} × ${interval})`,
+  totalReturn: 'Return',
+  sharpe: 'Sharpe',
+  sortino: 'Sortino',
+  maxDrawdown: 'Max drawdown',
+  kelly: 'Kelly (½, capped)',
+  kellyTitle:
+    'Growth-optimal share of the account for a long position from past returns, halved and capped. Past returns are a weak guide: not advice.',
+  // Sizer
+  sizer: 'Position sizer',
+  account: 'Account',
+  riskPct: 'Risk %',
+  side: 'Side',
+  sides: { long: 'Long', short: 'Short' } as Record<string, string>,
+  entry: 'Entry',
+  entryLive: 'live',
+  entryLiveTitle: 'Follows the latest price. Type a price to fix it.',
+  useLive: 'Use live price',
+  stop: 'Stop',
+  stopModes: { atr: 'ATR ×', price: 'Price', percent: '%' } as Record<string, string>,
+  atrValue: (atr: string, period: number) => `ATR ${period} = ${atr}`,
+  leverage: 'Leverage',
+  size: 'Size',
+  units: 'units',
+  notional: 'Notional',
+  riskAmount: 'At risk',
+  stopAt: (price: string, pct: string) => `${price} (${pct} away)`,
+  margin: 'Margin',
+  effectiveLeverage: (x: string) => `${x}× of account`,
+  targets: 'Targets',
+  target: (r: number) => `${r}R`,
+  liquidation: 'Liquidation ≈',
+  liquidationTitle:
+    'Isolated-margin estimate (maintenance margin only; fees, funding and tiers make it come sooner)',
+  positionVar: (pct: number) => `Position VaR ${pct}%`,
+  positionVarTitle: 'Filtered-historical VaR of this position over the horizon',
+  warnings: {
+    stopWrongSide: 'The stop must be below entry for a long and above it for a short.',
+    invalidInput: 'Enter an account size, risk % and prices above zero.',
+    stopBeyondLiquidation:
+      'The stop is beyond the liquidation price: you would be liquidated first.',
+    exceedsAccount: 'The margin needed is more than the account.',
+  },
+  notAdvice: 'Estimates from past prices, not advice.',
+} as const;
+
+export const CORRELATION_TEXT = {
+  loading: 'Computing correlations…',
+  failed: 'Could not compute correlations.',
+  groupNotFound: 'This group no longer exists.',
+  tooFew: 'Fewer than two members have price data.',
+  average: 'Average correlation',
+  averageTitle: 'Mean of every pair’s correlation of returns',
+  history: 'Average correlation over time',
+  historyTitle: (window: number) => `Each point: mean pairwise correlation over ${window} bars`,
+  window: 'Window',
+  windowOption: (bars: number) => `${bars} bars`,
+  order: 'Order',
+  orders: { group: 'Group order', average: 'Most correlated first' } as Record<string, string>,
+  cellTitle: (a: string, b: string, v: string, window: number, interval: string) =>
+    `${a} × ${b}: ${v} (${window} × ${interval} returns)`,
+  noOverlap: 'not enough shared history',
+  legendNegative: '−1',
+  legendZero: '0',
+  legendPositive: '+1',
+  unavailable: (list: string) => `No data: ${list}`,
+  truncated: (n: number) => `${n} more members not shown`,
+  marketBasket: 'Cross-asset basket',
+} as const;
+
 export const GROUP_EDITOR_TEXT = {
   title: 'Groups',
   newGroup: 'New group',

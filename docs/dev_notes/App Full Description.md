@@ -40,7 +40,7 @@ The indicators and statistics professional desks use (trend, momentum, volatilit
 TCC continuously reads news and social sources and gives each story a **−100 to +100 impact number** for the assets it affects. When a major market asset (BTC, S&P 500, Nasdaq, VIX, the dollar, yields) moves sharply, **Surge Mode** searches harder for the cause and posts an **Event Card** naming the most likely explanation.
 
 ### Risk tools
-Volatility forecasts, expected move, Value-at-Risk, correlations, and a position-size calculator that turns a stop distance into a position size.
+Volatility forecasts, expected move, Value-at-Risk, correlations, and a position-size calculator that turns a stop distance into a position size. The **Risk / Position Sizer** panel shows how far an asset is likely to move over the timeframe, how much a position could lose, and how big the position should be for the risk you choose (with profit targets and a liquidation warning for leverage). The **Correlation Matrix** shows which assets in a group move together, which matters because holding five assets that all move together is really one bet.
 
 ### Forecast Tool (panel)
 Ask questions about an asset's future price path:
@@ -63,7 +63,7 @@ Market Pulse, Group Heatmap, Watchlist / Screener, Price Chart, Technical Sentim
 | Market data, live charts | **Built** (Phase 2: live crypto; US stocks once Alpaca keys are added) |
 | Technical analysis | **Built** (Phase 3: indicator library, chart indicators, Technical Sentiment readings; TA score added in Phase 4) |
 | Scores and groups | **Built** (Phase 4: asset/group/market scores on all timeframes, group editor, Market Pulse, Group Heatmap, Screener, Scorecard, Breadth, Derivatives; crypto live, US stocks once Alpaca keys are added) |
-| Risk tools | Planned, Phase 5 |
+| Risk tools | **Built** (Phase 5: GARCH volatility and expected move, VaR/CVaR three ways, beta/correlation, performance stats, position sizer with liquidation check, Correlation Matrix; crypto live, US stocks once Alpaca keys are added) |
 | News, sentiment, Surge Mode | Planned, Phase 6 |
 | Forecast Tool | Planned, Phase 7 |
 | Trade and Automation sections | Future (see `App Future Features To-do List.md`) |

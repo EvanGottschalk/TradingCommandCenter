@@ -21,6 +21,10 @@ export const THEME = {
     bullish: '#3ee68a', // Up / bullish
     bearish: '#ff4d6d', // Down / bearish
     scoreNeutral: '#2b333d', // Gray midpoint of the bearish ↔ bullish score scale (heatmap cells)
+    // Correlation Matrix diverging scale (−1 ↔ gray ↔ +1). Deliberately not red/green: a
+    // correlation is not bullish or bearish. The midpoint is scoreNeutral.
+    corrPositive: '#ff9f43', // Moves together (concentration risk)
+    corrNegative: '#4da3ff', // Moves opposite (hedge)
     overlay: 'rgba(2, 4, 6, 0.72)', // Dialog backdrop
     shadow: 'rgba(0, 0, 0, 0.55)', // Floating panel / menu shadow
   },

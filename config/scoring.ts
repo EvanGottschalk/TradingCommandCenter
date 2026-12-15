@@ -169,7 +169,7 @@ export const SCORE_SERVICE = {
     number
   >,
   derivativesRefreshMs: 5 * 60_000, // Derivatives inputs are re-fetched at most this often
-  bars: 500, // Bars loaded per asset and timeframe
+  bars: 1000, // Bars loaded per asset and timeframe (also the Risk panel's lookback)
   fetchConcurrency: 4, // Parallel provider requests while loading
   sparkPoints: 48, // History points sent with each subject for sparklines
   minBars: 120, // Assets with fewer bars are reported as unavailable
@@ -189,7 +189,7 @@ export const ASSET_STATS = {
   /** % change and advance/decline over this many bars: 1h on 5m, 24h on 1h and 4h. */
   changeBars: { scalp: 12, intraday: 24, swing: 6 } as Record<TimeframeId, number>,
   relVolumeBars: 20, // Last closed bar's volume vs the average of this many before it
-  volatilityBars: 20, // Per-bar close-to-close volatility for the expected move
+  volatilityBars: 20, // Realized volatility for the expected move when GARCH can't be fitted
 } as const;
 
 /** Validation report (npm run report:scores). */

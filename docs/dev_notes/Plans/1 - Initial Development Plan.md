@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 complete (2026-12-14); Phase 3 complete (2026-12-14); Phase 4 complete (2026-12-14); Phase 5 next. See §15 for the progress log.
+**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 complete (2026-12-14); Phase 3 complete (2026-12-14); Phase 4 complete (2026-12-14); Phase 5 complete (2026-12-14); Phase 6 next. See §15 for the progress log.
 **Date:** 2026-12-08
 **Scope:** App foundation, the **Analysis** section (built as an Adobe Premiere Pro–style modular panel system), and the **Forecast Tool**, which is a *panel type* rather than its own section (see `App Initial Description.md`). Trade execution and automation are out of scope for this plan, but the architecture leaves room for them (see §9).
 
@@ -616,3 +616,22 @@ Details: `Features/4 - Scores & Groups.md`; design: `Plans/2 - Phase 4 Scoring &
 - **Validation:** short-horizon IC is negative (crypto mean reversion in this window). Weights left unchanged pending a decision; see the feature doc §4.
 - Equities untested live (no Alpaca keys); CVD still deferred.
 - Fixed along the way: built-in group members resolve within their group's asset class (META/DIA no longer match Coinbase tokens); the Workspace menu now closes after switching workspace.
+
+### Phase 5: Risk toolkit (complete, 2026-12-14)
+
+Details: `Features/5 - Risk Toolkit.md`; design: `Plans/3 - Phase 5 Risk Toolkit Design.md`.
+
+**Delivered:**
+- Risk math (`packages/core/src/risk`): GARCH(1,1) (variance targeting, QMLE, Nelder–Mead), multi-step forecast, `expectedMove()`; VaR/CVaR historical, parametric (exact price-space) and filtered historical (seeded GARCH bootstrap); timestamp-aligned correlation, beta, correlation matrix, rolling average correlation; Sharpe, Sortino, max drawdown, capped half-Kelly; position sizing with R targets and an isolated-margin liquidation check; `riskReport()`.
+- `/api/risk` and `/api/correlation` (web server, 60s memo) via `packages/data/src/risk-engine.ts`.
+- Panels: **Risk / Position Sizer** and **Correlation Matrix**. The Risk workspace is fully live; the Day Trading and Forecasting workspaces gain a live Risk / Sizer.
+- The score snapshot's expected move (Screener) now uses the same GARCH `expectedMove()`; `SCORE_SERVICE.bars` 500 → 1,000.
+
+**Verified (done-when: "Risk panels show correct values for their subject (unit-tested)"):**
+- `npm run check`: 177 tests (24 new risk tests against closed-form / hand-computed values, incl. GARCH parameter recovery). Prettier and `next build` pass.
+- Live (Docker + worker): BTC risk report consistent (Screener exp move ±2.29% = Risk panel σ 0.0229; FHS VaR between parametric and historical as fat tails predict). Correlation for Crypto Majors / DeFi / market basket, plus the error cases (unknown group, invalid window, AAPL without keys). In Chrome: Risk workspace live; sizer math checked by hand (long and 100× short with the liquidation warning); Screener row → Risk panel follows ARB; matrix window/order/hover work; narrow Day Trading panel fixed (stop controls span two columns). No console errors.
+
+**Changes from the plan:**
+- Volatility annualized with Technical Sentiment's `barsPerYear(interval, assetClass)` so both panels agree.
+- The market correlation subject is a configured cross-asset basket, not all 74 symbols.
+- Equities untested live (no Alpaca keys): SPY benchmark and the basket's ETFs show as unavailable.

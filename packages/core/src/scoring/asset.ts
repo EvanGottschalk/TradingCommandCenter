@@ -22,6 +22,7 @@ import {
 import { INTERVAL_SECONDS, type CandleInterval, type TimeframeId } from '@tcc/config/timeframes';
 import * as ind from '../indicators';
 import { nans, type Series } from '../indicators/util';
+import { expectedMove } from '../risk/garch';
 import type { Candle } from '../types';
 import {
   bounded,
@@ -283,7 +284,6 @@ export function assetScoreSeries(
 
   // ---- Stats (Screener, breadth, group weights) -------------------------------------------------
   const changeBars = ASSET_STATS.changeBars[ctx.timeframe];
-  const last = n - 1;
   const closed = n - 2; // Last fully closed bar
   let dollarVolume = 0;
   let dvCount = 0;
@@ -298,7 +298,6 @@ export function assetScoreSeries(
     avg /= ASSET_STATS.relVolumeBars;
     relVolume = avg > 0 ? volume[closed]! / avg : NaN;
   }
-  const vol = ind.closeToCloseVol(close, ASSET_STATS.volatilityBars)[last] ?? NaN;
   const breadthEma = F.breadthEma === F.priceVsEma ? emaRef : ind.ema(close, F.breadthEma);
 
   return {
@@ -317,6 +316,8 @@ export function assetScoreSeries(
     derivativesLatest,
     dollarVolume: dvCount ? dollarVolume / dvCount : 0,
     relVolume,
-    expectedMove: vol * Math.sqrt(SCORE_HORIZON_BARS[ctx.timeframe]),
+    // Same function as the Risk panel (GARCH forecast; realized volatility as the fallback)
+    expectedMove: expectedMove(close, SCORE_HORIZON_BARS[ctx.timeframe], ASSET_STATS.volatilityBars)
+      .sigma,
   };
 }

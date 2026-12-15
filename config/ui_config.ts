@@ -85,6 +85,20 @@ export const SCORE_UI = {
   groupMembersShown: 40, // Members listed in Breadth / group Technical Sentiment
 } as const;
 
+// Risk / Position Sizer and Correlation Matrix panels (Phase 5).
+export const RISK_UI = {
+  inputDebounceMs: 250, // Sizer inputs are saved to panel settings after typing pauses this long
+  matrixCellMin: 18, // Smallest matrix cell (px); below it the matrix scrolls
+  matrixCellMax: 56, // Largest matrix cell (px)
+  matrixNumbersFrom: 34, // Cells at least this wide print their value
+  matrixLabelWidth: 52, // Row-label column (px)
+  matrixGutter: 24, // Horizontal padding around the matrix (px)
+  matrixDarkTextFrom: 0.6, // |correlation| at which a cell's number switches to dark text
+  /** Correlation magnitude at which a cell reaches the full pole color. */
+  matrixFullAt: 1,
+  matrixMinMixPct: 12, // Color strength (%) of a cell just off zero
+} as const;
+
 // Layout undo/redo (Ctrl+Z / Ctrl+Shift+Z) in the panel workspace.
 export const LAYOUT_HISTORY = {
   maxSteps: 50, // Oldest layout snapshots are dropped beyond this

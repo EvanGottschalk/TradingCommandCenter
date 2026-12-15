@@ -328,6 +328,41 @@ export function UpdatedAgo({ at }: { at: number }) {
   );
 }
 
+/** Segmented choice (one of a few options), e.g. Long / Short or a window length. */
+export function Seg<T extends string | number>({
+  options,
+  value,
+  label,
+  title,
+  onChange,
+}: {
+  options: readonly T[];
+  value: T;
+  label: (v: T) => string;
+  title?: (v: T) => string;
+  onChange: (v: T) => void;
+}) {
+  return (
+    <div
+      className="flex shrink-0 overflow-hidden rounded border"
+      style={{ borderColor: themeColor('border') }}
+    >
+      {options.map((o) => (
+        <button
+          key={String(o)}
+          type="button"
+          onClick={() => onChange(o)}
+          title={title?.(o)}
+          className="tcc-seg px-2 py-0.5 whitespace-nowrap"
+          data-active={o === value ? '' : undefined}
+        >
+          {label(o)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 export function SectionTitle({ children, right }: { children: ReactNode; right?: ReactNode }) {
   return (
     <div

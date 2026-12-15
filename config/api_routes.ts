@@ -10,6 +10,8 @@ export const API_ROUTES = {
   scores: '/api/scores', // GET → latest snapshot per timeframe (from the worker via Redis)
   groups: '/api/groups', // GET list · POST create · PUT update · DELETE ?id= (custom: delete; built-in: reset)
   derivatives: '/api/derivatives', // GET ?symbol=&interval= (crypto perps, OKX)
+  risk: '/api/risk', // GET ?symbol=&timeframe= → volatility, VaR/CVaR, benchmarks, performance
+  correlation: '/api/correlation', // GET ?group=<id> (or none for the market)&timeframe=&window=
 } as const;
 
 // Error bodies returned by the API routes. `code` lets the client pick UI text.
@@ -23,6 +25,7 @@ export const API_ERRORS = {
   groupNotFound: 'group not found',
   notCrypto: 'derivatives data is only available for crypto assets',
   noPerp: 'no perpetual futures market for this asset',
+  insufficientData: 'not enough price history',
 } as const;
 
 // Machine-readable error codes in API error bodies.
@@ -33,6 +36,8 @@ export const API_ERROR_CODES = {
   notCrypto: 'notCrypto',
   noPerp: 'noPerp',
   database: 'database',
+  insufficientData: 'insufficientData',
+  groupNotFound: 'groupNotFound',
 } as const;
 
 /** /api/scores status: why there is no snapshot for a timeframe. */

@@ -26,7 +26,7 @@
 - Clicking a group sends it to the panel's link color. *Edit groups…* opens the group editor.
 
 ### Watchlist / Screener
-- Every scored asset in the subject (Market or a group) for the timeframe. Columns: price, Δ (1h on Scalp, 24h otherwise), score, TA, FA (Phase 6), relative volume, expected move, confidence. Narrow panels hide TA/FA/Rel vol/Conf.
+- Every scored asset in the subject (Market or a group) for the timeframe. Columns: price, Δ (1h on Scalp, 24h otherwise), score, TA, FA (Phase 6), relative volume, expected move (since Phase 5: the GARCH forecast from `expectedMove()`, the same number as the Risk panel; see `Features/5 - Risk Toolkit.md`), confidence. Narrow panels hide TA/FA/Rel vol/Conf.
 - Sort by any column, filter by text, *All / Bullish / Bearish*. Saved **Screens** (per panel, in the workspace).
 - Clicking a row sends the asset to the link color.
 
@@ -73,7 +73,7 @@ A test proves there's no look-ahead: scoring a prefix of the bars gives exactly 
 - **Worker `ScoreService`** (`apps/worker/src/scores/service.ts`): recomputes Scalp every 60s, Intraday every 5m, Swing every 15m.
   - Each run writes the snapshot to Redis (`tcc:scores:<tf>`, 1h TTL), publishes `tcc:scores:updated`, and upserts each subject's last *closed* bar into the `scores` hypertable.
   - A group change (`tcc:groups:changed`, published by `/api/groups`) triggers an immediate rerun.
-- **Data:** candles come through the same cache as the charts (`candles` table + provider). Derivatives come from OKX, cached 5 minutes. Requests are paced per venue, with retries and backoff on 429/5xx.
+- **Data:** each run loads `SCORE_SERVICE.bars` per asset (1,000 since Phase 5, up from 500, so the GARCH expected move has enough history). Candles come through the same cache as the charts (`candles` table + provider). Derivatives come from OKX, cached 5 minutes. Requests are paced per venue, with retries and backoff on 429/5xx.
 - **Web:** `/api/scores` reads the Redis snapshots. Every score panel in a window shares one 15s poll (`lib/scores/store.ts`), paused when none is visible.
 - **Symbol resolution:** members of a built-in group resolve only within the group's `memberClass` (`crypto`/`equity`), so META and DIA are never mistaken for same-named Coinbase tokens.
 

@@ -209,7 +209,7 @@ export const PANEL_TYPES = {
     icon: 'shield',
     group: 'risk',
     description:
-      'Expected move, VaR/CVaR, and a calculator that turns a stop distance into a position size.',
+      'Expected move, a position sizer (stop distance → size, R targets, liquidation check), GARCH volatility, VaR/CVaR, beta and performance stats.',
     subjectChip: true,
     subjectKinds: ['asset'],
     usesTimeframe: true,
@@ -223,7 +223,8 @@ export const PANEL_TYPES = {
     title: 'Correlation Matrix',
     icon: 'matrix',
     group: 'risk',
-    description: 'Rolling correlations across a group or watchlist.',
+    description:
+      'Correlations of returns across a group (or a cross-asset basket for the market), and how the average has changed.',
     subjectChip: true,
     subjectKinds: ['group', 'market'],
     usesTimeframe: true,
