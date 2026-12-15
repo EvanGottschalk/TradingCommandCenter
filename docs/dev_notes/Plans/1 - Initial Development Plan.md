@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 complete (2026-12-14); Phase 3 complete (2026-12-14); Phase 4 complete (2026-12-14); Phase 5 complete (2026-12-14); Phase 6 next. See §15 for the progress log.
+**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 complete (2026-12-14); Phase 3 complete (2026-12-14); Phase 4 complete (2026-12-14); Phase 5 complete (2026-12-14); Phase 6 complete (2026-12-14); Phase 7 next. See §15 for the progress log.
 **Date:** 2026-12-08
 **Scope:** App foundation, the **Analysis** section (built as an Adobe Premiere Pro–style modular panel system), and the **Forecast Tool**, which is a *panel type* rather than its own section (see `App Initial Description.md`). Trade execution and automation are out of scope for this plan, but the architecture leaves room for them (see §9).
 
@@ -635,3 +635,26 @@ Details: `Features/5 - Risk Toolkit.md`; design: `Plans/3 - Phase 5 Risk Toolkit
 - Volatility annualized with Technical Sentiment's `barsPerYear(interval, assetClass)` so both panels agree.
 - The market correlation subject is a configured cross-asset basket, not all 74 symbols.
 - Equities untested live (no Alpaca keys): SPY benchmark and the basket's ETFs show as unavailable.
+
+### Phase 6: News + Surge Mode (complete, 2026-12-14)
+
+Details: `Features/6 - News & Surge Mode.md`; design: `Plans/4 - Phase 6 News & Surge Mode Design.md`.
+
+**Delivered:**
+- Ingestion from 10 keyless RSS/Atom sources, entity tagging, scope, a rule-based impact lexicon, Jaccard/entity clustering with a confirmation boost, Postgres persistence (`news_items`), and a Redis feed with `/api/news`.
+- Optional LLM impact scoring and attribution (`ANTHROPIC_API_KEY`): Haiku 5.5, escalating to Sonnet 5.5, with structured outputs and a **$5/day cost cap** tracked in Redis.
+- **News (FA) component wired into scores** (`news.stories`). The Screener's FA column is live, and `PENDING_COMPONENTS` is empty.
+- Bellwether surge detector (BTC, ETH, SPY, QQQ; z-score + volume), Surge Mode (faster polling + Google News search), and **Event Cards** with rule and LLM attribution and follow-ups. Surges are stored in `surge_events`.
+- Panels: News Feed, Fundamental Sentiment, Economic Calendar (Forex Factory, `/api/calendar`), Alerts / Surge Log. The News Desk workspace is live.
+- Dev simulation: `npm run surge:simulate -w @tcc/worker -- BTC -0.03` (with a planted, labelled cause, or `--no-cause`).
+- Migration `0009`.
+
+**Verified (done-when: "a simulated sharp BTC move triggers Surge Mode and an attributed Event Card; News Desk workspace live"):**
+- `npm run check`: 199 tests (22 news tests). Lint and Prettier pass.
+- Live (Docker + worker): 108 clusters from 9–10 feeds. A simulated −3% BTC move opened a surge (z −8.0) and Surge Mode, and the Event Card was **attributed** (rules, 82% confidence) to the planted cause. Without a planted cause, the card stays *unexplained* (no real story scored above the minimum), as it should.
+- In Chrome, all four News Desk panels were live: the pinned Event Card, the Surge Log, FA scores and the calendar.
+
+**Changes from the plan:**
+- The simulation plants a labelled cause story, so attribution is checked against a known answer. Planted stories are never saved or scored.
+- Kind weights were added after the live run: search-only stories ×0.35, price recaps ×0.3. Without them, the market FA swung to 28 during a surge.
+- LLM untested live (no key); equity bellwethers untested (no Alpaca keys).

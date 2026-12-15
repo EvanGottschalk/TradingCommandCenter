@@ -31,3 +31,11 @@ Ideas and features deliberately left out of the current plan (`Plans/1 - Initial
 - Exchange-specific liquidation (tiered maintenance margin, fees, funding) and cross-margin mode.
 - Portfolio view: VaR of several open positions using the correlation matrix.
 - Clustered ordering (hierarchical) for the Correlation Matrix.
+
+## News & Surge Mode
+- More sources: Finnhub, CryptoPanic, X, Reddit (keys or budget needed).
+- Calibrate impact numbers against observed price reactions (the surge log is a starting dataset).
+- User-defined alerts and notifications (price, score, impact thresholds), e.g. browser push.
+- Embedding-based clustering to merge paraphrases that title-token Jaccard misses.
+- More bellwethers (VIX, the dollar, yields) once equity data is available; test SPY/QQQ live with Alpaca keys.
+- Retention / archive for `news_items` beyond 72h, to backtest the news component.

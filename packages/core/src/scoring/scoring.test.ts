@@ -76,7 +76,7 @@ describe('combine', () => {
     crossAsset: 0,
     news: 1,
   };
-  it('gives a missing component’s weight to the others, ignoring pending ones for coverage', () => {
+  it('gives a missing component’s weight to the others and lowers coverage', () => {
     const r = combine({ trend: 1, momentum: 0 }, weights, [
       'trend',
       'momentum',
@@ -84,7 +84,7 @@ describe('combine', () => {
       'news',
     ]);
     expect(r.signed).toBeCloseTo(0.5);
-    expect(r.coverage).toBeCloseTo(2 / 3); // derivatives missing; news is pending
+    expect(r.coverage).toBeCloseTo(2 / 4); // derivatives and news missing
     expect(r.agreement).toBe(1);
   });
   it('measures agreement', () => {

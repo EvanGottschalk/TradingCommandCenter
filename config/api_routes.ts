@@ -12,6 +12,8 @@ export const API_ROUTES = {
   derivatives: '/api/derivatives', // GET ?symbol=&interval= (crypto perps, OKX)
   risk: '/api/risk', // GET ?symbol=&timeframe= → volatility, VaR/CVaR, benchmarks, performance
   correlation: '/api/correlation', // GET ?group=<id> (or none for the market)&timeframe=&window=
+  news: '/api/news', // GET → news feed (clusters, surges, sources) from the worker via Redis
+  calendar: '/api/calendar', // GET → this week's economic calendar
 } as const;
 
 // Error bodies returned by the API routes. `code` lets the client pick UI text.

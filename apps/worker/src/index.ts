@@ -11,27 +11,41 @@ import { findFreePort } from '@tcc/node-utils';
 import { env } from './env';
 import { checkDatabase, checkRedis, summarizeHealth, type HealthReport } from './health';
 import { LiveMarketService } from './market/service';
+import { NewsService } from './news/service';
+import { SurgeService } from './news/surge-service';
 import { ScoreService } from './scores/service';
+import { BELLWETHERS, SURGE } from '@tcc/config/reactive';
 
-// Live market data and scores need Redis (to hear what browsers watch, publish trades, and hand
-// score snapshots to the web app).
+// Live market data, news and scores need Redis (to hear what browsers watch, publish trades, and
+// hand news feeds and score snapshots to the web app).
 const dbHandle = env.DATABASE_URL ? createDb(env.DATABASE_URL) : null;
+const db = dbHandle?.db ?? null;
 const alpaca = { key: env.ALPACA_API_KEY, secret: env.ALPACA_API_SECRET };
-const live = env.REDIS_URL
-  ? new LiveMarketService({ redisUrl: env.REDIS_URL, db: dbHandle?.db ?? null, alpaca })
+const market = new MarketDirectory([new CoinbaseProvider(), new AlpacaProvider(alpaca)]);
+const live = env.REDIS_URL ? new LiveMarketService({ redisUrl: env.REDIS_URL, db, alpaca }) : null;
+const news = env.REDIS_URL
+  ? new NewsService({ redisUrl: env.REDIS_URL, db, anthropicApiKey: env.ANTHROPIC_API_KEY })
   : null;
+const surge = news ? new SurgeService({ db, market, news }) : null;
 const scores = env.REDIS_URL
   ? new ScoreService({
       redisUrl: env.REDIS_URL,
-      db: dbHandle?.db ?? null,
-      market: new MarketDirectory([new CoinbaseProvider(), new AlpacaProvider(alpaca)]),
+      db,
+      market,
       derivatives: new OkxDerivatives(),
+      news,
     })
   : null;
-if (live && scores) {
+if (live && scores && news && surge) {
   live.start();
-  scores.start();
-} else console.log('[worker] REDIS_URL not set; live market data and scores disabled');
+  // News first, so the first score runs already have the restored stories.
+  void news
+    .start()
+    .then(() => surge.start())
+    .finally(() => scores.start());
+} else console.log('[worker] REDIS_URL not set; live market data, news and scores disabled');
+
+const devEndpoints = SURGE.devEndpoint && env.NODE_ENV !== 'production';
 
 async function buildHealthReport(): Promise<HealthReport> {
   const [database, redis] = await Promise.all([
@@ -46,11 +60,42 @@ async function buildHealthReport(): Promise<HealthReport> {
     dependencies,
     feeds: live?.feedStatus() ?? {},
     scores: scores?.report() ?? {},
+    surge: surge?.report() ?? {},
   };
 }
 
+/** Dev only: POST SURGE.devPath?symbol=BTC&move=-0.03 → simulated surge through the real flow. */
+function handleSimulate(url: URL, res: import('node:http').ServerResponse): void {
+  const send = (status: number, body: unknown) => {
+    res.writeHead(status, { 'content-type': 'application/json' });
+    res.end(JSON.stringify(body));
+  };
+  if (!surge) return send(503, { ok: false, reason: 'surge service disabled (no Redis)' });
+  const symbol = url.searchParams.get('symbol') ?? BELLWETHERS[0]!.symbol;
+  const move = Number(url.searchParams.get('move') ?? SURGE.defaultSimulatedMove);
+  if (!Number.isFinite(move) || move === 0 || Math.abs(move) > SURGE.maxSimulatedMove)
+    return send(400, { ok: false, reason: 'move must be a non-zero fraction, e.g. -0.03' });
+  // Planted cause: ?headline=… (custom), ?cause=none (no cause), else the default for the direction.
+  const bellwether = BELLWETHERS.find((b) => b.symbol === symbol.toUpperCase());
+  const headline = url.searchParams.get('headline')?.trim();
+  const cause =
+    url.searchParams.get('cause') === 'none'
+      ? null
+      : headline ||
+        (bellwether ? SURGE.simulatedHeadlines[move < 0 ? 'down' : 'up'](bellwether.query) : null);
+  surge
+    .simulate(symbol, move, cause)
+    .then((r) => send(r.ok ? 200 : 422, r))
+    .catch((err: unknown) => send(500, { ok: false, reason: String(err) }));
+}
+
 const server = createServer((req, res) => {
-  const path = new URL(req.url ?? '/', 'http://localhost').pathname;
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  const path = url.pathname;
+  if (devEndpoints && req.method === 'POST' && path === SURGE.devPath) {
+    handleSimulate(url, res);
+    return;
+  }
   if (req.method === 'GET' && path === HEALTH.workerPath) {
     buildHealthReport()
       .then((report) => {
@@ -80,9 +125,13 @@ server.listen(port, () => {
 
 function shutdown(signal: string) {
   console.log(`[worker] ${signal} received, shutting down`);
-  void Promise.allSettled([live?.stop(), scores?.stop(), dbHandle?.close()]).then(() =>
-    server.close(() => process.exit(0)),
-  );
+  void Promise.allSettled([
+    live?.stop(),
+    scores?.stop(),
+    surge?.stop(),
+    news?.stop(),
+    dbHandle?.close(),
+  ]).then(() => server.close(() => process.exit(0)));
 }
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));

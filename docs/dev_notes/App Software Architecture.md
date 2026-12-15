@@ -39,7 +39,7 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 | `config/` | `@tcc/config` | **Every literal value** (project rule #1). Imported as `@tcc/config/<file>` (e.g. `@tcc/config/scoring`). `EXAMPLE - *.ts` files are reference examples from another project and are excluded from type-checking/lint. |
 | `packages/core/` | `@tcc/core` | Pure math and shared types: indicators, scores and risk; forecasting later. No I/O, so it runs in the worker, the browser and backtests. |
 | `packages/node-utils/` | `@tcc/node-utils` | Node-only helpers for apps and scripts: `findFreePort` (port-conflict fallback). Never imported by browser code. |
-| `packages/data/` | `@tcc/data` | Database schema (Drizzle), DB client, migrations, repositories, and market data (`src/market`: provider adapters, symbol directory, candle cache, Redis key names). News adapters come in Phase 6. |
+| `packages/data/` | `@tcc/data` | Database schema (Drizzle), DB client, migrations, repositories, and market data (`src/market`: provider adapters, symbol directory, candle cache, Redis key names). News storage and feed fetchers are in `src/news` (Phase 6). |
 | `apps/web/` | `@tcc/web` | Next.js 16 app (App Router, React 19, Tailwind CSS 4). |
 | `apps/worker/` | `@tcc/worker` | Background worker: health API + live market data service (Phase 2). |
 | `docs/dev_notes/` | — | Project documentation (this folder). |
@@ -129,6 +129,7 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 - **Market data (Phase 2):** `src/server/market.ts` (shared `MarketDirectory`), `src/lib/market/*` (history fetch, shared browser stream, search, formatting), Price Chart body in `src/components/panels/bodies/`. Design: `Features/2 - Market Data & Price Chart.md`.
 - **Technical analysis (Phase 3):** `src/lib/market/candle-feed.ts` (history + live bars for any panel), `overlays.ts` + `chart-plots.ts` (chart indicators), `TechnicalSentimentBody.tsx`. Design: `Features/3 - Technical Analysis.md`.
 - **Scores & groups (Phase 4):** `src/lib/scores/` (shared 15s poll of `/api/scores`; `useSubjectScore` with a browser fallback), `src/lib/groups/store.ts`, the six score panel bodies + `components/scores/parts.tsx`, `components/shell/GroupEditor.tsx`. Design: `Features/4 - Scores & Groups.md`.
+- **News & Surge Mode (Phase 6):** `src/lib/news/store.ts` (one shared poll of `/api/news` while any news panel is visible; `useCalendar` for `/api/calendar`), `components/news/parts.tsx`, and the four news panel bodies. Design: `Features/6 - News & Surge Mode.md`.
 - **Risk toolkit (Phase 5):** `src/lib/risk/api.ts` (polls `/api/risk` and `/api/correlation` every 60s while visible), `RiskSizerBody.tsx` (sizing runs in the browser), `CorrelationMatrixBody.tsx`. Design: `Features/5 - Risk Toolkit.md`.
 
 ## 6. Worker (`apps/worker`)
@@ -138,7 +139,13 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 - `src/env.ts`: loads and validates env (incl. optional `ALPACA_API_KEY` / `ALPACA_API_SECRET`).
 - `src/market/` (Phase 2): `LiveMarketService` streams the symbols browsers watch (Redis `tcc:md:want:*` keys) from Coinbase/Alpaca WebSockets, publishes 250ms trade batches to `tcc:md:trades:<SYM>`, and saves closed 1m bars. See `Features/2 - Market Data & Price Chart.md`.
 - `src/scores/` (Phase 4): `ScoreService` recomputes every timeframe on its own cadence (60s / 5m / 15m) via `ScoreEngine`, writes snapshots to Redis (`tcc:scores:<tf>`), publishes `tcc:scores:updated`, upserts history into `scores`, and reruns at once on `tcc:groups:changed`. `/health` reports each timeframe's last run. `src/scripts/validate-scores.ts` = `npm run report:scores`.
-- *(planned)* BullMQ queues and jobs: news pipeline + Surge Mode (6), forecast simulations (7). The full job table is in the plan, §8.
+- `src/news/` (Phase 6):
+  - `NewsService` polls the RSS sources (and Google News search in Surge Mode), clusters and scores stories, stores them in `news_items`, publishes the feed to Redis `tcc:news:feed` every 30s, and gives the score engine its news input (`NewsProvider`).
+  - `SurgeService` watches the bellwethers' 1m candles, opens and ends surges (`surge_events`), turns on Surge Mode and attributes Event Cards.
+  - `LlmScorer` (optional, `ANTHROPIC_API_KEY`) scores and attributes with a $5/day cap.
+  - `/health` reports surge state. `POST /dev/surge` (non-production only) runs `npm run surge:simulate`.
+  - See `Features/6 - News & Surge Mode.md`.
+- Background work runs as in-process timers rather than BullMQ: one worker process is enough at this scale. *(planned)* Forecast simulations (7). The full job table is in the plan, §8.
 
 ## 7. Database (`packages/data`)
 
@@ -173,7 +180,12 @@ Phase 4: `src/groups.ts` (merge built-ins with edits, CRUD), `src/score-store.ts
 
 Phase 5: `src/risk-engine.ts` loads candles (asset + benchmarks, or every group member) and builds the `/api/risk` and `/api/correlation` responses with `@tcc/core`'s risk module.
 
-*(planned, Phase 6)* news items/clusters; *(Phase 7)* saved forecasts.
+Phase 6:
+- Tables `news_items` (one row per story, with its tags, scope, impact and LLM view in jsonb; 72h retention) and `surge_events` (surge + Event Card in jsonb). Migration `0009_news_tables.sql`.
+- `src/news/store.ts` holds the repositories. `src/news/feeds.ts` fetches and parses RSS/Atom feeds and the Forex Factory calendar.
+- `scoring-engine.ts` accepts a `NewsProvider`.
+
+*(planned, Phase 7)* saved forecasts.
 
 ## 8. Shared math (`packages/core`)
 

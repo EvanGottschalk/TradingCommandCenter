@@ -4,6 +4,7 @@
 import {
   buildScoreSnapshot,
   type DerivativesInput,
+  type NewsInput,
   type ScoreHistoryRow,
   type ScoreSnapshot,
   type SnapshotAsset,
@@ -50,6 +51,12 @@ export interface EngineOptions {
   market: MarketDirectory;
   db: Db | null;
   derivatives: OkxDerivatives | null;
+  /** The news pipeline (worker): story contributions per asset for the news component. */
+  news?: NewsProvider | null;
+}
+
+export interface NewsProvider {
+  inputFor(symbol: string, assetClass: AssetClass): NewsInput | null;
 }
 
 type Loaded = { ok: true; asset: SnapshotAsset } | { ok: false; missing: UnavailableAsset };
@@ -95,6 +102,7 @@ export class ScoreEngine {
             assetClass: info.assetClass as AssetClass,
             bars: history.candles,
             derivatives,
+            news: this.opts.news?.inputFor(symbol, info.assetClass as AssetClass) ?? null,
           },
         };
       } catch (err) {

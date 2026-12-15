@@ -175,3 +175,39 @@ export const scores = pgTable(
   },
   (t) => [primaryKey({ columns: [t.subject, t.timeframe, t.ts] })],
 );
+
+// ---------------------------------------------------------------------------
+// News + Surge Mode (Phase 6; Plans/4 §5). Rows hold the core objects as JSON, with the columns
+// the worker filters on.
+// ---------------------------------------------------------------------------
+export const newsItems = pgTable(
+  'news_items',
+  {
+    /** Hash of the normalized URL (core newsItemId). */
+    id: text('id').primaryKey(),
+    sourceId: text('source_id').notNull(),
+    title: text('title').notNull(),
+    url: text('url').notNull(),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull(),
+    fetchedAt: timestamp('fetched_at', { withTimezone: true }).notNull(),
+    /** The core NewsItem. */
+    data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+    /** The LLM view of the cluster this item leads (cluster id = its first item's id). */
+    llm: jsonb('llm').$type<Record<string, unknown>>(),
+  },
+  (t) => [index('news_items_published_idx').on(t.publishedAt)],
+);
+
+export const surgeEvents = pgTable(
+  'surge_events',
+  {
+    id: text('id').primaryKey(),
+    symbol: text('symbol').notNull(),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
+    simulated: boolean('simulated').notNull().default(false),
+    /** The core SurgeEvent (with its Event Card). */
+    data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('surge_events_started_idx').on(t.startedAt)],
+);

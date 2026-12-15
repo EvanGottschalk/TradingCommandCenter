@@ -20,6 +20,9 @@ const EnvSchema = z.object({
   // Optional: US equities live feed (Alpaca). Crypto (Coinbase) needs no key.
   ALPACA_API_KEY: optionalString,
   ALPACA_API_SECRET: optionalString,
+  // Optional: LLM news scoring and surge attribution (rules are used without it).
+  ANTHROPIC_API_KEY: optionalString,
+  NODE_ENV: optionalString,
 });
 
 export type WorkerEnv = z.infer<typeof EnvSchema>;

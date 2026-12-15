@@ -99,6 +99,22 @@ export const RISK_UI = {
   matrixMinMixPct: 12, // Color strength (%) of a cell just off zero
 } as const;
 
+// News Feed, Fundamental Sentiment, Economic Calendar and Alerts / Surge Log panels (Phase 6).
+export const NEWS_UI = {
+  pollMs: 15_000, // /api/news is polled this often while a news panel is visible
+  feedRows: 120, // Stories listed in the News Feed
+  fundamentalStories: 12, // Stories listed in Fundamental Sentiment
+  /** Surge cards stay pinned at the top of the News Feed this long after the surge ends. */
+  pinEndedForMs: 60 * 60_000,
+  /** |impact| at which the impact chip reaches full color. */
+  impactFullAt: 60,
+  impactMinMixPct: 22,
+  minImpactOptions: [0, 10, 25, 50] as const,
+  calendarPollMs: 5 * 60_000,
+  surgeLogRows: 50,
+  compactWidth: 380,
+} as const;
+
 // Layout undo/redo (Ctrl+Z / Ctrl+Shift+Z) in the panel workspace.
 export const LAYOUT_HISTORY = {
   maxSteps: 50, // Oldest layout snapshots are dropped beyond this

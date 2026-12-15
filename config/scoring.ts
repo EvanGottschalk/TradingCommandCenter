@@ -79,8 +79,9 @@ export const COMPONENT_WEIGHTS: Record<TimeframeId, Record<ScoreComponentId, num
   },
 };
 
-/** Components that are not built yet (shown as "coming in Phase N" in the Scorecard). */
-export const PENDING_COMPONENTS: Partial<Record<ScoreComponentId, number>> = { news: 6 };
+/** Components that are not built yet (shown as "coming in Phase N" in the Scorecard). None since
+ *  Phase 6 (news): kept so a future component can be staged the same way. */
+export const PENDING_COMPONENTS: Partial<Record<ScoreComponentId, number>> = {};
 
 /** Candle interval each timeframe is scored on (the first of TIMEFRAMES[tf].candleIntervals). */
 export const SCORE_INTERVAL: Record<TimeframeId, CandleInterval> = {
@@ -122,6 +123,7 @@ export const FEATURE_WEIGHTS = {
   derivatives: { funding: 1, openInterest: 1 },
   breadth: { aboveVwap: 1, aboveEma: 1, advanceDecline: 1 },
   crossAsset: { dollar: 1, bonds: 1, volatility: 1 },
+  news: { stories: 1 }, // Decayed story sum (config/news.ts → NEWS_COMPONENT)
 } as const;
 export type FeatureId<C extends keyof typeof FEATURE_WEIGHTS> = keyof (typeof FEATURE_WEIGHTS)[C];
 

@@ -57,7 +57,7 @@ const value = (a: AssetScore, col: ColumnId): number | string | null => {
     case 'ta':
       return a.taScore;
     case 'fa':
-      return null; // News scores: Phase 6
+      return a.components.news ?? null; // News component (0–100)
     case 'relVolume':
       return a.relVolume;
     case 'expectedMove':
@@ -156,8 +156,10 @@ export function ScreenerBody({ panelId, params }: PanelBodyProps) {
           </span>
         );
       case 'score':
-      case 'ta': {
-        const v = col === 'score' ? a.score : a.taScore;
+      case 'ta':
+      case 'fa': {
+        const v =
+          col === 'score' ? a.score : col === 'ta' ? a.taScore : (a.components.news ?? null);
         return (
           <span
             className="inline-block min-w-8 rounded-sm px-1 text-center tabular-nums"
@@ -167,8 +169,6 @@ export function ScreenerBody({ panelId, params }: PanelBodyProps) {
           </span>
         );
       }
-      case 'fa':
-        return <span style={{ color: themeColor('textFaint') }}>{NUMBER_TEXT.noValue}</span>;
       case 'relVolume':
         return a.relVolume === null
           ? NUMBER_TEXT.noValue

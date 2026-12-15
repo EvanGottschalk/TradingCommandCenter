@@ -26,7 +26,7 @@
 - Clicking a group sends it to the panel's link color. *Edit groups…* opens the group editor.
 
 ### Watchlist / Screener
-- Every scored asset in the subject (Market or a group) for the timeframe. Columns: price, Δ (1h on Scalp, 24h otherwise), score, TA, FA (Phase 6), relative volume, expected move (since Phase 5: the GARCH forecast from `expectedMove()`, the same number as the Risk panel; see `Features/5 - Risk Toolkit.md`), confidence. Narrow panels hide TA/FA/Rel vol/Conf.
+- Every scored asset in the subject (Market or a group) for the timeframe. Columns: price, Δ (1h on Scalp, 24h otherwise), score, TA, FA (the news component, live since Phase 6; see `Features/6 - News & Surge Mode.md`), relative volume, expected move (since Phase 5: the GARCH forecast from `expectedMove()`, the same number as the Risk panel; see `Features/5 - Risk Toolkit.md`), confidence. Narrow panels hide TA/FA/Rel vol/Conf.
 - Sort by any column, filter by text, *All / Bullish / Bearish*. Saved **Screens** (per panel, in the workspace).
 - Clicking a row sends the asset to the link color.
 
@@ -62,7 +62,7 @@ All the math is in `packages/core/src/scoring/` (pure functions, causal series).
 
 1. **Features** per asset bar, each normalized to −1…+1: the feature is divided by its trailing root-mean-square over 100 bars, clipped at ±2, then halved. Component features are in Plan 2 §2.
 2. **Components** = weighted mean of their features, mapped to 0–100.
-3. **Composite** = timeframe-weighted mean of the components present. Missing components' weight is shared among the rest. *Pending* components (news, Phase 6) don't lower coverage.
+3. **Composite** = timeframe-weighted mean of the components present. Missing components' weight is shared among the rest. *Pending* components don't lower coverage. None are pending since Phase 6, when news became a live component (`news.stories`, see `Features/6 - News & Surge Mode.md`). Assets with no story have no news value, and their weight is shared out.
 4. **Confidence** = agreement (how much components point the same way) × coverage × volatility-regime factor. Expanding volatility in a falling market gets a boost.
 5. **Group** = liquidity-weighted average (dollar volume^0.5) of member components, plus breadth. Member series are aligned on the last N bar times, with forward-fill.
 6. **Market** = blend of the Crypto and US Equities composites, plus cross-asset (UUP, IEF, VIXY vs VIXM; needs Alpaca).
@@ -92,7 +92,7 @@ First run, 2026-12-14, crypto only (equities need Alpaca keys), about 32,000 sco
 **Reading it:**
 - On short horizons, the technical score has been a **contrarian** indicator for crypto in this window (mean reversion). Every TA component's IC is negative on Scalp and Intraday.
 - Swing is close to neutral, and its Strong Bull band did go on to rise.
-- The composite equals TA in this backtest because historical derivatives aren't backfilled and news is pending.
+- The composite equals TA in this backtest because historical derivatives aren't backfilled and news (Phase 6) has no history before the worker started collecting it: the news series is NaN before then.
 - One regime (a falling market) over about 4–6 months of bars is not enough to re-tune the weights. **The weights were not changed to fit this result. Whether to flip, re-weight or keep them is an open decision.**
 - The live `scores` history accumulates from now on. The report scores it once each row's horizon has passed.
 

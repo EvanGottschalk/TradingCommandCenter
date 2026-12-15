@@ -23,6 +23,8 @@ import { INTERVAL_SECONDS, type CandleInterval, type TimeframeId } from '@tcc/co
 import * as ind from '../indicators';
 import { nans, type Series } from '../indicators/util';
 import { expectedMove } from '../risk/garch';
+import { newsSeries } from '../news/component';
+import type { NewsInput } from '../news/types';
 import type { Candle } from '../types';
 import {
   bounded,
@@ -131,6 +133,7 @@ export function assetScoreSeries(
   bars: readonly Candle[],
   ctx: AssetScoreContext,
   derivatives?: DerivativesInput | null,
+  news?: NewsInput | null,
 ): AssetSeries {
   const s = ind.toSeries(bars);
   const { ts, high, low, close, volume } = s;
@@ -247,6 +250,16 @@ export function assetScoreSeries(
     const dv = derivativesFeatures(ts, close, derivatives);
     features.derivatives = dv.features;
     derivativesLatest = dv.latest;
+  }
+  if (news) {
+    // A bar's news value uses the stories known when it closed.
+    const barMs = INTERVAL_SECONDS[ctx.interval] * 1000;
+    features.news = {
+      stories: newsSeries(
+        ts.map((t) => t + barMs),
+        news,
+      ),
+    };
   }
 
   const components: ComponentSeries = {};

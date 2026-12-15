@@ -5,11 +5,15 @@
 import type { ComponentType } from 'react';
 import type { PanelTypeId } from '@tcc/config/panels';
 import type { PanelParams } from '@/lib/workspace/types';
+import { AlertsSurgeLogBody } from './bodies/AlertsSurgeLogBody';
 import { BreadthBody } from './bodies/BreadthBody';
 import { CorrelationMatrixBody } from './bodies/CorrelationMatrixBody';
 import { DerivativesBody } from './bodies/DerivativesBody';
+import { EconomicCalendarBody } from './bodies/EconomicCalendarBody';
+import { FundamentalSentimentBody } from './bodies/FundamentalSentimentBody';
 import { GroupHeatmapBody } from './bodies/GroupHeatmapBody';
 import { MarketPulseBody } from './bodies/MarketPulseBody';
+import { NewsFeedBody } from './bodies/NewsFeedBody';
 import { PriceChartBody } from './bodies/PriceChartBody';
 import { RiskSizerBody } from './bodies/RiskSizerBody';
 import { ScorecardBody } from './bodies/ScorecardBody';
@@ -33,6 +37,10 @@ export const PANEL_BODIES: Partial<Record<PanelTypeId, ComponentType<PanelBodyPr
   derivatives: DerivativesBody,
   riskSizer: RiskSizerBody,
   correlationMatrix: CorrelationMatrixBody,
+  newsFeed: NewsFeedBody,
+  fundamentalSentiment: FundamentalSentimentBody,
+  economicCalendar: EconomicCalendarBody,
+  alertsSurgeLog: AlertsSurgeLogBody,
 };
 
 /** Renders the body registered for the panel's type (or the placeholder). */

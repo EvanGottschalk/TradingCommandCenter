@@ -64,6 +64,13 @@
       "when": 1797283983084,
       "tag": "0008_scores_hypertable",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797301916868,
+      "tag": "0009_news_tables",
+      "breakpoints": true
     }
   ]
 }

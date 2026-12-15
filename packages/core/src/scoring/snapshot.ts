@@ -10,6 +10,7 @@ import {
 } from '@tcc/config/scoring';
 import type { TimeframeId } from '@tcc/config/timeframes';
 import type { Series } from '../indicators/util';
+import type { NewsInput } from '../news/types';
 import type { Candle } from '../types';
 import {
   aggregateMarket,
@@ -37,6 +38,8 @@ export interface SnapshotAsset {
   assetClass: AssetClass;
   bars: readonly Candle[];
   derivatives?: DerivativesInput | null;
+  /** Story contributions for the news component (null/undefined: no news pipeline). */
+  news?: NewsInput | null;
 }
 
 export interface SnapshotGroup {
@@ -101,6 +104,7 @@ export function buildScoreSnapshot(input: SnapshotInput): {
         a.bars,
         { timeframe, interval, assetClass: a.assetClass },
         a.derivatives,
+        a.news,
       ),
     });
   }

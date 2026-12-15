@@ -13,6 +13,7 @@ import {
   type Db,
   type GroupRecord,
   type MarketDirectory,
+  type NewsProvider,
   type OkxDerivatives,
 } from '@tcc/data';
 
@@ -21,6 +22,7 @@ export interface ScoreServiceOptions {
   db: Db | null;
   market: MarketDirectory;
   derivatives: OkxDerivatives | null;
+  news?: NewsProvider | null;
 }
 
 export interface TimeframeStatus {
@@ -51,6 +53,7 @@ export class ScoreService {
       market: opts.market,
       db: opts.db,
       derivatives: opts.derivatives,
+      news: opts.news ?? null,
     });
   }
 

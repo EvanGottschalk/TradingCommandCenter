@@ -353,7 +353,7 @@ export const SCREENER_TEXT = {
     change: 'Change over the timeframe’s window (1h on Scalp, 24h otherwise)',
     score: 'Composite score (0–100)',
     ta: 'Technical score',
-    fa: 'Fundamental (news) score: Phase 6',
+    fa: 'Fundamental (news) score: decayed impact of the stories about this asset (50 = no news)',
     relVolume: 'Last closed bar’s volume vs the 20 before it',
     expectedMove: 'One-sigma move over the timeframe’s horizon',
     confidence: 'Score confidence',
@@ -610,4 +610,137 @@ export const MOBILE_TEXT = {
 export const EMPTY_WORKSPACE_TEXT = {
   title: 'Empty workspace',
   body: 'Open panels from the Window menu, or press Ctrl+K.',
+} as const;
+
+// News Feed, Fundamental Sentiment, Alerts / Surge Log (Phase 6).
+export const NEWS_TEXT = {
+  loading: 'Loading news…',
+  noRedis:
+    'News comes from the worker through Redis. Start Docker (npm run infra:up) and the app with npm run dev.',
+  waiting: 'Waiting for the worker’s first news fetch. Is it running? (npm run dev starts it.)',
+  failed: 'Could not load news.',
+  empty: 'No stories match.',
+  emptyAll: 'No stories yet. The first feeds arrive within a minute or two of the worker starting.',
+  filter: 'Filter',
+  filterPlaceholder: 'Search headlines…',
+  minImpact: 'Impact ≥',
+  minImpactOption: (v: number) => (v === 0 ? 'All' : `±${v}`),
+  scopeAll: 'All',
+  subjectOnly: 'Subject',
+  subjectOnlyTitle:
+    'Only stories about the panel’s subject (its asset, group members or market-wide news)',
+  impactTitle: (impact: number, confidence: number) =>
+    `Impact ${impact > 0 ? '+' : ''}${impact} (−100…+100), confidence ${Math.round(confidence * 100)}%`,
+  sources: (n: number) => (n === 1 ? '1 source' : `${n} sources`),
+  sourcesTitle: (names: string) => `Reported by: ${names}`,
+  llmBadge: 'AI',
+  llmBadgeTitle: 'Impact refined by the LLM scorer',
+  scopes: { asset: 'Asset', sector: 'Sector', market: 'Market' } as Record<string, string>,
+  categories: {
+    regulation: 'Regulation',
+    legal: 'Legal',
+    security: 'Security',
+    corporate: 'Corporate',
+    adoption: 'Adoption',
+    flows: 'Flows',
+    earnings: 'Earnings',
+    macro: 'Macro',
+    price: 'Price action',
+  } as Record<string, string>,
+  open: 'Open article',
+  sendTitle: (symbol: string) => `Show ${symbol} on this panel’s link color`,
+  surgeModeOn: (symbols: string) => `Surge Mode · ${symbols}`,
+  surgeModeTitle: 'Faster polling and targeted searches while a bellwether moves sharply',
+  llmStatus: (spent: string, cap: string) => `LLM ${spent} / ${cap} today`,
+  llmCapped: 'LLM cap reached: rule scores only',
+  llmOff: 'Rule-based scoring',
+  llmOffTitle: 'Set ANTHROPIC_API_KEY in .env to refine impact with an LLM (capped per day).',
+  sourcesOk: (ok: number, total: number) => `${ok}/${total} feeds`,
+  sourcesTitle2: (lines: string) => `Feeds:\n${lines}`,
+  ago: (ms: number) => {
+    const m = Math.max(0, Math.round(ms / 60_000));
+    if (m < 1) return 'now';
+    if (m < 60) return `${m}m`;
+    const h = Math.round(m / 60);
+    return h < 48 ? `${h}h` : `${Math.round(h / 24)}d`;
+  },
+} as const;
+
+export const SURGE_TEXT = {
+  cardTitle: (symbol: string, move: string) => `${symbol} ${move}`,
+  simulated: 'Simulated',
+  active: 'Surging',
+  ended: 'Ended',
+  window: '15m',
+  zScore: (z: string) => `z ${z}`,
+  volume: (v: string) => `vol ×${v}`,
+  pending: 'Looking for the cause…',
+  unexplained: 'No story explains this move yet.',
+  cause: 'Likely cause',
+  otherCandidates: 'Other candidates',
+  method: { rules: 'Rules', llm: 'AI' } as Record<string, string>,
+  confidence: (pct: number) => `${pct}% confidence`,
+  logEmpty:
+    'No surges yet. A surge opens when BTC or ETH moves more than 3σ in 15 minutes (or on a volume spike).',
+  logEmptyDev: 'To test it: npm run surge:simulate -w @tcc/worker -- BTC -0.03',
+  columns: {
+    time: 'Time',
+    symbol: 'Asset',
+    move: 'Move',
+    z: 'z',
+    status: 'Status',
+    cause: 'Cause',
+  },
+  showActiveOnly: 'Active',
+  showAll: 'All',
+  filterSimulated: 'Hide simulated',
+} as const;
+
+export const FUNDAMENTAL_TEXT = {
+  score: 'FA score',
+  scoreTitle:
+    'News component of the score (0–100, 50 = no net news): decayed impact × confidence of the stories about the subject',
+  noScore: 'No news score yet for this subject.',
+  stories: 'Stories behind it',
+  storiesEmpty: 'No stories about this subject in the last few days.',
+  weight: 'Weight',
+  weightTitle: 'Share of the story’s impact still counting after time decay',
+  credibility: 'Credibility',
+  confirmations: 'Confirmations',
+  halfLife: (h: string) => `half-life ${h}`,
+  hours: (h: number) => (h < 1 ? `${Math.round(h * 60)}m` : `${Math.round(h)}h`),
+  bullishStories: 'Bullish',
+  bearishStories: 'Bearish',
+  net: 'Net',
+} as const;
+
+export const CALENDAR_TEXT = {
+  loading: 'Loading calendar…',
+  failed: 'Could not load the economic calendar.',
+  empty: 'No events match the filters.',
+  impact: 'Impact',
+  impacts: { High: 'High', Medium: 'Medium', Low: 'Low', Holiday: 'Holiday' } as Record<
+    string,
+    string
+  >,
+  minImpact: { High: 'High', Medium: 'Med+', Low: 'All' } as Record<string, string>,
+  currencies: 'Currencies',
+  allCurrencies: 'All',
+  defaultCurrencies: 'Majors',
+  allDay: 'All day',
+  forecast: 'Fcst',
+  previous: 'Prev',
+  forecastTitle: 'Forecast',
+  previousTitle: 'Previous',
+  past: 'done',
+  countdown: (ms: number) => {
+    const m = Math.round(ms / 60_000);
+    if (m < 60) return `in ${m}m`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `in ${h}h ${m % 60}m`;
+    return `in ${Math.floor(h / 24)}d ${h % 24}h`;
+  },
+  today: 'Today',
+  tomorrow: 'Tomorrow',
+  source: 'Forex Factory · this week',
 } as const;

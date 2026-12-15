@@ -20,6 +20,8 @@ export interface HealthReport {
   feeds?: Record<string, boolean>;
   /** Score service: timeframe → last run (computedAt, durationMs, assets, unavailable). */
   scores?: Record<string, unknown>;
+  /** Surge watch: bellwether → latest z-score and whether a surge is active. */
+  surge?: Record<string, unknown>;
 }
 
 /** Overall status: ok only if every dependency is ok; down if any check failed; otherwise degraded. */
