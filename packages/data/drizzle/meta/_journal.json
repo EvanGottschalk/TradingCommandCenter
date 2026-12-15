@@ -43,6 +43,27 @@
       "when": 1797224021442,
       "tag": "0005_candles_hypertable",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797283971867,
+      "tag": "0006_group_symbols",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797283981108,
+      "tag": "0007_scores_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797283983084,
+      "tag": "0008_scores_hypertable",
+      "breakpoints": true
     }
   ]
 }

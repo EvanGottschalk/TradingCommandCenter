@@ -1,6 +1,12 @@
 // Which provider serves which symbol, and symbol search for the subject picker.
 import { ALPACA, MARKET_DATA, SYMBOL_RESOLUTION_ORDER } from '@tcc/config/data_providers';
+import { DEFAULT_GROUPS } from '@tcc/config/assets';
 import type { MarketDataProvider, SymbolInfo } from './types';
+
+/** Built-in group members → the provider class they belong to. */
+const HOME_CLASS = new Map<string, string>(
+  DEFAULT_GROUPS.flatMap((g) => g.members.map((m) => [m.toUpperCase(), g.memberClass] as const)),
+);
 
 /** Rank symbols for a query: exact symbol, then symbol prefix, then name/symbol substring. */
 export function rankSymbols(list: readonly SymbolInfo[], query: string, max: number): SymbolInfo[] {
@@ -65,10 +71,17 @@ export class MarketDirectory {
     return this.loading;
   }
 
-  /** Resolve a bare symbol ("BTC", "AAPL") in SYMBOL_RESOLUTION_ORDER. */
+  /**
+   * Resolve a bare symbol ("BTC", "AAPL") in SYMBOL_RESOLUTION_ORDER. A member of a built-in
+   * group resolves only within that group's class (META is Meta Platforms, never a crypto token).
+   */
   async resolve(symbol: string): Promise<SymbolInfo | null> {
     const upper = symbol.trim().toUpperCase();
     const list = await this.symbols();
+    const home = HOME_CLASS.get(upper);
+    if (home) {
+      return list.find((s) => s.symbol.toUpperCase() === upper && s.assetClass === home) ?? null;
+    }
     for (const assetClass of SYMBOL_RESOLUTION_ORDER) {
       const hit = list.find((s) => s.symbol.toUpperCase() === upper && s.assetClass === assetClass);
       if (hit) return hit;

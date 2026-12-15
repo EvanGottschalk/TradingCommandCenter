@@ -68,6 +68,23 @@ export const TECHNICAL_PANEL = {
   changesMaxHeight: 52, // "Changed in the last N bars" strip scrolls beyond this (px, ~3 lines)
 } as const;
 
+// Score panels (Market Pulse, Group Heatmap, Screener, Scorecard, Breadth, Derivatives).
+export const SCORE_UI = {
+  pollMs: 15_000, // /api/scores is polled this often while a score panel is visible
+  /** Score distance from 50 at which a heatmap cell reaches the full bullish/bearish color. */
+  heatmapFullAt: 30,
+  heatmapMinAlphaPct: 18, // Color strength (%) of a cell just off neutral
+  sparkHeight: 28, // Sparklines in tiles and tables (px)
+  chartHeight: 90, // History charts in Scorecard / Breadth / Derivatives (px)
+  scoreBarHeight: 6, // 0–100 bars (px)
+  tableRowHeight: 26, // Screener rows (px)
+  compactWidth: 360, // Below this width panels drop secondary columns
+  staleAfterMs: 20 * 60_000, // A snapshot older than this shows a "stale" marker
+  derivativesPollMs: 30_000, // Derivatives panel refresh
+  liquidationRows: 12, // Recent liquidations listed
+  groupMembersShown: 40, // Members listed in Breadth / group Technical Sentiment
+} as const;
+
 // Layout undo/redo (Ctrl+Z / Ctrl+Shift+Z) in the panel workspace.
 export const LAYOUT_HISTORY = {
   maxSteps: 50, // Oldest layout snapshots are dropped beyond this

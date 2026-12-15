@@ -5,9 +5,12 @@ import { TOAST } from '@tcc/config/ui_config';
 interface UiState {
   paletteOpen: boolean;
   shortcutEditorOpen: boolean;
+  /** Group editor dialog: the group id to select, '' for none, null when closed. */
+  groupEditor: string | null;
   toast: string | null;
   setPaletteOpen: (open: boolean) => void;
   setShortcutEditorOpen: (open: boolean) => void;
+  setGroupEditor: (group: string | null) => void;
   showToast: (message: string) => void;
 }
 
@@ -16,9 +19,11 @@ let toastTimer: ReturnType<typeof setTimeout> | undefined;
 export const useUiStore = create<UiState>((set) => ({
   paletteOpen: false,
   shortcutEditorOpen: false,
+  groupEditor: null,
   toast: null,
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setShortcutEditorOpen: (shortcutEditorOpen) => set({ shortcutEditorOpen }),
+  setGroupEditor: (groupEditor) => set({ groupEditor }),
   showToast: (toast) => {
     clearTimeout(toastTimer);
     set({ toast });
@@ -29,5 +34,5 @@ export const useUiStore = create<UiState>((set) => ({
 /** True while a modal owns the keyboard (workspace shortcuts pause). */
 export const modalOpen = () => {
   const s = useUiStore.getState();
-  return s.paletteOpen || s.shortcutEditorOpen;
+  return s.paletteOpen || s.shortcutEditorOpen || s.groupEditor !== null;
 };

@@ -20,6 +20,7 @@ export const THEME = {
     warning: '#ffb84d', // Warnings (e.g. local-only storage)
     bullish: '#3ee68a', // Up / bullish
     bearish: '#ff4d6d', // Down / bearish
+    scoreNeutral: '#2b333d', // Gray midpoint of the bearish ↔ bullish score scale (heatmap cells)
     overlay: 'rgba(2, 4, 6, 0.72)', // Dialog backdrop
     shadow: 'rgba(0, 0, 0, 0.55)', // Floating panel / menu shadow
   },

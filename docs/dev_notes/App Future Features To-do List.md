@@ -19,3 +19,8 @@ Ideas and features deliberately left out of the current plan (`Plans/1 - Initial
 ## Data
 - X/Twitter API for social sentiment (deferred for budget, 2026-12-09).
 - Premium real-time equity data tier.
+- Binance derivatives adapter where reachable (HTTP 451 from the current network; OKX used in Phase 4).
+- Cumulative volume delta: carry buy/sell sides in the worker's trade batches.
+- Backfill historical derivatives (funding / OI) so the score backtest can include the derivatives component.
+- Retention / compression policy for the `scores` and `candles` hypertables.
+- Score weight tuning from the validation report once more regimes of live history exist (Phase 4 short-horizon IC was negative).

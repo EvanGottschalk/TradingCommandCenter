@@ -1,6 +1,6 @@
 # 3 - Technical Analysis (indicators, chart overlays, Technical Sentiment)
 
-**Status:** Built (Phase 3, 2026-12-14). Raw readings only; the 0–100 TA score that weighs them comes in Phase 4.
+**Status:** Built (Phase 3, 2026-12-14). The 0–100 TA score and the group/market view were added in Phase 4 (`Features/4 - Scores & Groups.md`).
 
 ---
 
@@ -30,10 +30,10 @@ Indicators update live with the candles (at most twice a second). "Session" = UT
 
 ### Technical Sentiment
 - Reads the timeframe's interval: Scalp → 5m, Intraday → 1H, Swing → 4H (`TECHNICAL_INTERVAL`).
-- Header: symbol, bars used, a bullish/bearish/neutral tally bar, live dot, "TA score: Phase 4".
+- Header: **TA score** (Phase 4: trend, momentum, volume/flow and structure components, weighted), symbol, bars used, a bullish/bearish/neutral tally bar, live dot. Each scored reading group's heading shows that component's score.
 - **Changed in the last 3 bars:** readings whose signal or state flipped (e.g. *RSI 14 Bullish → Bearish*, *Stoch RSI %K Bullish → Oversold*).
 - Groups: Trend, Momentum, Volatility regime, Volume/flow, Structure, Statistical. Each row: value, signal (or state, e.g. *Overbought*, *Squeeze*, *Below cloud*), and the supporting numbers. Below 420 px wide, the supporting numbers are hidden.
-- Groups and the whole market show a note: those readings come with scoring (Phase 4).
+- Groups and the whole market (Phase 4): the aggregate TA score, its four components, and the members ranked by TA score (click one to send it to the link color).
 - Live: refreshes at most once a second while visible; follows its link color like every panel.
 
 ## 3. Readings (packages/core/src/technical.ts)
@@ -84,7 +84,6 @@ Reference values come from `scripts/reference/generate_indicator_fixtures.py` (p
 | Config | `config/indicators.ts`, `config/theme.ts → INDICATOR_COLORS`, `config/ui_config.ts → PRICE_CHART, TECHNICAL_PANEL, NUMBER_FORMAT`, `config/ui_text.ts → CHART_INDICATOR_TEXT, TECHNICAL_TEXT, NUMBER_TEXT` |
 
 ## 6. Open items
-- **Cumulative volume delta** (plan §5.1) needs buy/sell sides per trade; the worker's trade batches don't carry them yet. Add with the Derivatives work (Phase 4).
+- **Cumulative volume delta** (plan §5.1) needs buy/sell sides per trade; the worker's trade batches don't carry them yet (still open after Phase 4).
 - Ichimoku is drawn as lines (no cloud fill; lightweight-charts has no fill-between series). A custom series plugin could add it.
 - Readings use the bars the chart endpoint returns (500); EMA 200 and Hurst need ≥ 200 / 129 bars and show "—" with less.
-- Readings for groups and the whole market come with scoring (Phase 4).

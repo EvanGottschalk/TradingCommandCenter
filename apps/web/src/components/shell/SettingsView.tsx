@@ -10,6 +10,7 @@ import { themeColor } from '@/lib/theme-vars';
 
 export function SettingsView() {
   const setShortcutEditorOpen = useUiStore((s) => s.setShortcutEditorOpen);
+  const setGroupEditor = useUiStore((s) => s.setGroupEditor);
   const editorKey = useBindingLabel('shortcutEditor');
   const init = useWorkspaceStore((s) => s.init);
   const resetAll = useWorkspaceStore((s) => s.resetAll);
@@ -43,6 +44,25 @@ export function SettingsView() {
         >
           {SETTINGS_TEXT.openShortcutEditor}{' '}
           <span style={{ color: themeColor('textFaint') }}>{editorKey}</span>
+        </button>
+      </section>
+
+      <section className="mb-8 max-w-xl">
+        <h2
+          className="mb-2 text-xs tracking-[0.15em] uppercase"
+          style={{ color: themeColor('textMuted') }}
+        >
+          {SETTINGS_TEXT.groupsHeading}
+        </h2>
+        <p className="mb-2 text-xs" style={{ color: themeColor('textFaint') }}>
+          {SETTINGS_TEXT.groupsBody}
+        </p>
+        <button
+          type="button"
+          className="tcc-button rounded px-3 py-1.5 text-xs"
+          onClick={() => setGroupEditor('')}
+        >
+          {SETTINGS_TEXT.openGroupEditor}
         </button>
       </section>
 

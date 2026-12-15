@@ -4,7 +4,8 @@
 // switch workspace.
 import { useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { DEFAULT_GROUPS, QUICK_PICK_ASSETS } from '@tcc/config/assets';
+import { QUICK_PICK_ASSETS } from '@tcc/config/assets';
+import { useGroupStore, visibleGroups } from '@/lib/groups/store';
 import { PANEL_TYPES, type PanelTypeId } from '@tcc/config/panels';
 import { COMMAND_PALETTE } from '@tcc/config/ui_config';
 import { COMMAND_PALETTE_TEXT } from '@tcc/config/ui_text';
@@ -37,6 +38,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
   const api = useWorkspaceStore((s) => s.api);
   const workspaces = useWorkspaceStore((s) => s.workspaces);
   const switchTo = useWorkspaceStore((s) => s.switchTo);
+  const groups = useGroupStore((s) => s.groups);
   const q = query.trim().toLowerCase();
 
   const results = useMemo<Result[]>(() => {
@@ -60,7 +62,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
             run: sendSubject({ kind: 'asset', symbol }),
           });
         }
-        for (const g of DEFAULT_GROUPS.filter((g) => g.name.toLowerCase().includes(q))) {
+        for (const g of visibleGroups(groups).filter((g) => g.name.toLowerCase().includes(q))) {
           const s: Subject = { kind: 'group', id: g.id };
           out.push({
             key: `g:${g.id}`,
@@ -91,7 +93,7 @@ function PaletteBody({ onClose }: { onClose: () => void }) {
       });
     }
     return out.slice(0, COMMAND_PALETTE.maxResults * 3);
-  }, [api, workspaces, switchTo, q, query]);
+  }, [api, workspaces, switchTo, q, query, groups]);
 
   const choose = (r: Result | undefined) => {
     if (!r) return;

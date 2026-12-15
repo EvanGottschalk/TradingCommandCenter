@@ -7,6 +7,9 @@ export const API_ROUTES = {
   candles: '/api/candles', // GET ?symbol=&interval=&limit=
   assetSearch: '/api/assets/search', // GET ?q=
   stream: '/api/stream', // SSE, GET ?symbols=BTC,ETH
+  scores: '/api/scores', // GET → latest snapshot per timeframe (from the worker via Redis)
+  groups: '/api/groups', // GET list · POST create · PUT update · DELETE ?id= (custom: delete; built-in: reset)
+  derivatives: '/api/derivatives', // GET ?symbol=&interval= (crypto perps, OKX)
 } as const;
 
 // Error bodies returned by the API routes. `code` lets the client pick UI text.
@@ -16,6 +19,10 @@ export const API_ERRORS = {
   invalidRequest: 'invalid request',
   unknownSymbol: 'unknown symbol',
   providerFailed: 'market data provider unavailable',
+  groupLimit: 'too many groups',
+  groupNotFound: 'group not found',
+  notCrypto: 'derivatives data is only available for crypto assets',
+  noPerp: 'no perpetual futures market for this asset',
 } as const;
 
 // Machine-readable error codes in API error bodies.
@@ -23,7 +30,18 @@ export const API_ERROR_CODES = {
   invalid: 'invalid',
   unknownSymbol: 'unknown',
   provider: 'provider',
+  notCrypto: 'notCrypto',
+  noPerp: 'noPerp',
+  database: 'database',
 } as const;
+
+/** /api/scores status: why there is no snapshot for a timeframe. */
+export const SCORES_STATUS = {
+  ok: 'ok',
+  noRedis: 'noRedis', // REDIS_URL not set or Redis down
+  waiting: 'waiting', // Redis up, no snapshot yet (worker not running or still computing)
+} as const;
+export type ScoresStatus = (typeof SCORES_STATUS)[keyof typeof SCORES_STATUS];
 export type ApiErrorCode = (typeof API_ERROR_CODES)[keyof typeof API_ERROR_CODES];
 
 // Server-sent event names on the live stream (API_ROUTES.stream).

@@ -1,6 +1,6 @@
 # App Full Description
 
-**Last updated:** 2026-12-14 (end of Phase 3. Most features below are planned; see "Status")
+**Last updated:** 2026-12-14 (end of Phase 4. Most features below are planned; see "Status")
 
 ## What TradingCommandCenter is
 
@@ -61,8 +61,8 @@ Market Pulse, Group Heatmap, Watchlist / Screener, Price Chart, Technical Sentim
 | Foundation (monorepo, config system, database schema, worker, health checks) | **Built** (Phase 0) |
 | App shell + panel & workspace system | **Built** (Phase 1; panel contents arrive in later phases) |
 | Market data, live charts | **Built** (Phase 2: live crypto; US stocks once Alpaca keys are added) |
-| Technical analysis | **Built** (Phase 3: indicator library, chart indicators, Technical Sentiment readings; TA score in Phase 4) |
-| Scores and groups | Planned, Phase 4 |
+| Technical analysis | **Built** (Phase 3: indicator library, chart indicators, Technical Sentiment readings; TA score added in Phase 4) |
+| Scores and groups | **Built** (Phase 4: asset/group/market scores on all timeframes, group editor, Market Pulse, Group Heatmap, Screener, Scorecard, Breadth, Derivatives; crypto live, US stocks once Alpaca keys are added) |
 | Risk tools | Planned, Phase 5 |
 | News, sentiment, Surge Mode | Planned, Phase 6 |
 | Forecast Tool | Planned, Phase 7 |

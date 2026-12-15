@@ -98,7 +98,7 @@ export const PANEL_TYPES = {
     icon: 'gauge',
     group: 'deepDive',
     description:
-      'TA score and its components (trend, momentum, volume/flow, volatility regime, structure) with indicator readings.',
+      'TA score and its components (trend, momentum, volume/flow, structure) with indicator readings; for groups and the market, members ranked by TA score.',
     subjectChip: true,
     subjectKinds: ['asset', 'group', 'market'],
     usesTimeframe: true,

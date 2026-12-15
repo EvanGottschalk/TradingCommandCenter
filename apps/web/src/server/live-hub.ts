@@ -78,6 +78,28 @@ class LiveHub {
     }
   }
 
+  /** Read a string key (null when missing or Redis is down). */
+  async read(key: string): Promise<string | null> {
+    try {
+      return await this.cmd.get(key);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Read several keys at once (nulls where missing or Redis is down). */
+  async readMany(keys: readonly string[]): Promise<(string | null)[]> {
+    try {
+      return await this.cmd.mget(...keys);
+    } catch {
+      return keys.map(() => null);
+    }
+  }
+
+  publish(channel: string, message: string): void {
+    void this.cmd.publish(channel, message).catch(() => {});
+  }
+
   private setWantKey(info: SymbolInfo): void {
     void this.cmd
       .set(LIVE_KEYS.want(info.symbol), JSON.stringify(info), 'EX', MARKET_DATA.wantKeyTtlSec)

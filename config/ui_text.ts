@@ -138,10 +138,17 @@ export const CHART_INDICATOR_TEXT = {
 export const TECHNICAL_TEXT = {
   loading: 'Computing readings…',
   notEnoughBars: 'Not enough history for readings yet',
-  assetsOnly:
-    'Technical readings work on a single asset for now. Group and market readings arrive with scoring in Phase 4.',
   basedOn: (bars: number, interval: string) => `${bars} × ${interval} bars`,
-  scorePending: 'TA score: Phase 4',
+  taScore: 'TA score',
+  taScoreTitle: 'Technical score (0–100): trend, momentum, volume/flow and structure, weighted',
+  componentScoreTitle: 'This component’s score (0–100) on the TA score’s timeframe',
+  membersHeading: 'Members by TA score',
+  memberColumns: { symbol: 'Symbol', ta: 'TA' },
+  componentShort: { trend: 'Trend', momentum: 'Mom', volume: 'Vol', structure: 'Struct' } as Record<
+    string,
+    string
+  >,
+  aggregateNote: 'Liquidity-weighted average of the members’ components.',
   changesHeading: (bars: number) => `Changed in the last ${bars} bars:`,
   changeArrow: '→',
   noChanges: 'No signal changes',
@@ -253,6 +260,184 @@ export const TECHNICAL_TEXT = {
   } as Record<string, string>,
 } as const;
 
+// Shared by the score panels (Phase 4).
+export const SCORE_TEXT = {
+  bands: {
+    strongBear: 'Strong Bear',
+    bear: 'Bear',
+    neutral: 'Neutral',
+    bull: 'Bull',
+    strongBull: 'Strong Bull',
+  } as Record<string, string>,
+  components: {
+    trend: 'Trend',
+    momentum: 'Momentum',
+    volume: 'Volume / flow',
+    structure: 'Structure',
+    derivatives: 'Derivatives',
+    breadth: 'Breadth',
+    crossAsset: 'Cross-asset',
+    news: 'News',
+  } as Record<string, string>,
+  composites: { crypto: 'Crypto', equities: 'US Equities' } as Record<string, string>,
+  market: 'Market',
+  confidence: 'Confidence',
+  confidenceTitle:
+    'How much the components agree, scaled by the volatility regime and by how much data was available',
+  coverage: (pct: number) => `${pct}% of inputs`,
+  coverageTitle: 'Share of the score’s component weight that had data',
+  updated: (ago: string) => `Updated ${ago}`,
+  stale: 'stale',
+  ago: (seconds: number) =>
+    seconds < 60
+      ? `${seconds}s ago`
+      : seconds < 3600
+        ? `${Math.round(seconds / 60)}m ago`
+        : `${Math.round(seconds / 3600)}h ago`,
+  loading: 'Loading scores…',
+  noRedis:
+    'Scores come from the worker through Redis. Start Docker (npm run infra:up) and the app with npm run dev.',
+  waiting: 'Waiting for the worker’s first scores. Is it running? (npm run dev starts it.)',
+  failed: 'Could not load scores.',
+  retry: 'Retry',
+  noScore: 'No score',
+  needsEquities: 'Needs US equities data: add ALPACA_API_KEY and ALPACA_API_SECRET to .env',
+  unavailableReasons: {
+    unknown: 'Symbol not found at any provider',
+    noProvider: 'No provider configured for it (US equities need Alpaca keys)',
+    insufficientData: 'Not enough history',
+    error: 'Provider error',
+  } as Record<string, string>,
+  notInUniverse: 'Not in any group: scored in the browser from its candles (no derivatives).',
+  pendingPhase: (phase: number) => `Phase ${phase}`,
+  noData: 'No data',
+  notApplicable: 'n/a',
+  historyTitle: (points: number, interval: string) => `Last ${points} × ${interval}`,
+  sendHint: 'Click to send to this panel’s link color',
+  linkFirst: 'Give this panel a link color to send selections to other panels',
+} as const;
+
+export const MARKET_PULSE_TEXT = {
+  overall: 'Overall market',
+  subScores: 'Sub-scores',
+  advDec: (adv: number, dec: number) => `${adv} up · ${dec} down`,
+} as const;
+
+export const HEATMAP_TEXT = {
+  group: 'Group',
+  members: (scored: number, total: number) => `${scored}/${total}`,
+  membersTitle: 'Members with a score / all members',
+  editGroups: 'Edit groups…',
+  sortTitle: 'Click to sort by this timeframe',
+  sortDefault: 'Default order',
+  hiddenUnavailable: (n: number) => `${n} groups without data are hidden.`,
+  showAll: 'Show them',
+  hideUnavailable: 'Hide groups without data',
+  cellTitle: (group: string, tf: string, score: string, band: string, conf: string) =>
+    `${group} · ${tf}: ${score} ${band} · confidence ${conf}`,
+} as const;
+
+export const SCREENER_TEXT = {
+  columns: {
+    symbol: 'Symbol',
+    price: 'Price',
+    change: 'Δ',
+    score: 'Score',
+    ta: 'TA',
+    fa: 'FA',
+    relVolume: 'Rel vol',
+    expectedMove: 'Exp move',
+    confidence: 'Conf',
+  } as Record<string, string>,
+  columnTitles: {
+    change: 'Change over the timeframe’s window (1h on Scalp, 24h otherwise)',
+    score: 'Composite score (0–100)',
+    ta: 'Technical score',
+    fa: 'Fundamental (news) score: Phase 6',
+    relVolume: 'Last closed bar’s volume vs the 20 before it',
+    expectedMove: 'One-sigma move over the timeframe’s horizon',
+    confidence: 'Score confidence',
+  } as Record<string, string>,
+  filter: 'Filter symbols…',
+  direction: { all: 'All', bullish: 'Bullish', bearish: 'Bearish' } as Record<string, string>,
+  screens: 'Screens',
+  saveScreen: 'Save current screen…',
+  screenName: 'Screen name',
+  save: 'Save',
+  cancel: 'Cancel',
+  deleteScreen: 'Delete',
+  noScreens: 'No saved screens',
+  empty: 'No assets match',
+  count: (shown: number, total: number) => `${shown} of ${total}`,
+} as const;
+
+export const SCORECARD_TEXT = {
+  contributions: 'Contributions',
+  columns: { component: 'Component', score: 'Score', weight: 'Weight', points: 'Points' },
+  pointsTitle: 'Points this component adds to (or takes from) 50',
+  missing: 'Not included',
+  history: 'Score history',
+  taScore: 'TA score',
+  expectedMove: 'Expected move',
+  regime: 'Volatility regime',
+  regimeTitle: 'Bollinger bandwidth percentile: high = expanding volatility (raises confidence)',
+} as const;
+
+export const BREADTH_TEXT = {
+  aboveVwap: 'Above VWAP',
+  aboveEma: (period: number) => `Above EMA ${period}`,
+  advanceDecline: 'Advance / decline',
+  dispersion: 'Dispersion',
+  dispersionTitle: 'Standard deviation of member scores (points): high = members disagree',
+  history: 'Participation',
+  members: 'Members',
+  unchanged: (n: number) => `${n} unch.`,
+} as const;
+
+export const DERIVATIVES_TEXT = {
+  funding: 'Funding (8h)',
+  fundingAnnual: (pct: string) => `${pct} / yr`,
+  nextFunding: (when: string) => `next in ${when}`,
+  openInterest: 'Open interest',
+  oiChange: (pct: string, bars: number) => `${pct} over ${bars} bars`,
+  basis: 'Basis',
+  basisTitle: 'Perpetual mark price vs spot index',
+  price: 'Price',
+  fundingHistory: 'Funding history',
+  liquidations: 'Recent liquidations',
+  longsLiquidated: 'Longs',
+  shortsLiquidated: 'Shorts',
+  noLiquidations: 'No recent liquidations',
+  source: (venue: string, instrument: string) => `${venue.toUpperCase()} ${instrument}`,
+  cryptoOnly: 'Derivatives data is for crypto assets.',
+  noPerp: 'No perpetual futures market for this asset.',
+  failed: 'Could not load derivatives data.',
+  loading: 'Loading derivatives…',
+} as const;
+
+export const GROUP_EDITOR_TEXT = {
+  title: 'Groups',
+  newGroup: 'New group',
+  builtIn: 'Built-in',
+  edited: 'edited',
+  custom: 'Custom',
+  name: 'Name',
+  members: 'Members',
+  addMember: 'Add symbol…',
+  hidden: 'Hide from heatmap and pickers',
+  save: 'Save',
+  saving: 'Saving…',
+  reset: 'Restore default',
+  delete: 'Delete group',
+  confirmDelete: 'Click again to delete',
+  close: 'Close',
+  noDatabase: 'Group edits need the database (start Docker with npm run infra:up).',
+  saveFailed: 'Could not save the group.',
+  newGroupName: 'My group',
+  empty: 'Select a group',
+  maxMembers: (n: number) => `Up to ${n} members`,
+} as const;
+
 export const COMMAND_PALETTE_TEXT = {
   placeholder: 'Jump to an asset or group, open a panel, switch workspace…',
   sectionAssets: 'Send to active panel',
@@ -281,6 +466,9 @@ export const SETTINGS_TEXT = {
   title: 'Settings',
   shortcutsHeading: 'Keyboard shortcuts',
   openShortcutEditor: 'Open Keyboard Shortcuts editor',
+  groupsHeading: 'Asset groups',
+  groupsBody: 'Rename built-in groups, change their members, hide them, or create your own.',
+  openGroupEditor: 'Edit groups…',
   workspacesHeading: 'Workspaces',
   resetAllWorkspaces: 'Reset all workspaces to factory layouts',
   resetAllConfirm: 'Click again to confirm',

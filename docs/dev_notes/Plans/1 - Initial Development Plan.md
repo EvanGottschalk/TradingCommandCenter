@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 complete (2026-12-14); Phase 3 complete (2026-12-14); Phase 4 next. See §15 for the progress log.
+**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 complete (2026-12-14); Phase 3 complete (2026-12-14); Phase 4 complete (2026-12-14); Phase 5 next. See §15 for the progress log.
 **Date:** 2026-12-08
 **Scope:** App foundation, the **Analysis** section (built as an Adobe Premiere Pro–style modular panel system), and the **Forecast Tool**, which is a *panel type* rather than its own section (see `App Initial Description.md`). Trade execution and automation are out of scope for this plan, but the architecture leaves room for them (see §9).
 
@@ -593,3 +593,26 @@ Details: `Features/3 - Technical Analysis.md`.
 - Readings are **raw** this phase, as planned; group/market readings wait for Phase 4 scoring.
 - Neutral midpoints instead of TA-Lib's 0 for flat windows; bias-corrected Hurst (see the feature doc §4).
 - CVD deferred (needs trade sides from the worker).
+
+### Phase 4: Scoring + groups (complete, 2026-12-14)
+
+Details: `Features/4 - Scores & Groups.md`; design: `Plans/2 - Phase 4 Scoring & Groups Design.md`.
+
+**Delivered:**
+- Scoring engine (`packages/core/src/scoring`): asset / group / market scores as causal series for all three timeframes, confidence, coverage, breadth. Worker `ScoreService` → Redis snapshots + `scores` hypertable history.
+- Groups: built-ins from config + user edits / custom groups (`asset_groups.symbols`), `/api/groups`, group editor (Heatmap and Settings).
+- Panels: Market Pulse, Group Heatmap, Watchlist / Screener (saved screens), Scorecard, Breadth, Derivatives; Technical Sentiment TA score + group/market view.
+- Derivatives from OKX (funding, OI, basis, liquidations), used in the asset score and the Derivatives panel.
+- Validation report `npm run report:scores`.
+- Migrations `0006`–`0008` (group symbols, `scores` table + hypertable; `asset_group_members` dropped).
+
+**Verified (done-when: "Day Trading and Market Scan workspaces fully live"):**
+- `npm run check` (153 tests, including a no-look-ahead test), Prettier, `next build` pass.
+- In Chrome with Docker + worker: both workspaces show live scores on all three timeframes. Heatmap → Screener/Breadth follow DeFi; Screener row → Price Chart follows UNI; Scorecard points sum to the score. Group editor creates a group, which is scored by the worker within seconds (then deleted). Derivatives panel loads BTC from OKX. Technical Sentiment shows DeFi's members. No console errors.
+
+**Changes from the plan:**
+- **OKX instead of Binance** for derivatives (Binance futures: HTTP 451 from this network; Bybit: 403).
+- Scores reach browsers by **polling** `/api/scores` (15s), not SSE.
+- **Validation:** short-horizon IC is negative (crypto mean reversion in this window). Weights left unchanged pending a decision; see the feature doc §4.
+- Equities untested live (no Alpaca keys); CVD still deferred.
+- Fixed along the way: built-in group members resolve within their group's asset class (META/DIA no longer match Coinbase tokens); the Workspace menu now closes after switching workspace.

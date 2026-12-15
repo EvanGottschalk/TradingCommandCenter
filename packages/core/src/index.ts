@@ -3,3 +3,4 @@ export * from './score';
 export * from './candles';
 export * from './indicators';
 export * from './technical';
+export * from './scoring';

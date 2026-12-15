@@ -49,9 +49,42 @@ export const ALPACA = {
   assetClass: 'us_equity',
 } as const;
 
+/**
+ * Crypto derivatives (funding, open interest, basis, liquidations): OKX public API, no key.
+ * Decision 6 (2026-12-09) named Binance, but Binance futures returns HTTP 451 (region-blocked) from
+ * the dev machine's network and Bybit returns 403; OKX answers. See Plans/2 §1.
+ */
+export const OKX = {
+  venue: 'okx',
+  restBase: 'https://www.okx.com/api/v5',
+  swapSuffix: '-USDT-SWAP', // Linear USDT perpetual: BTC → BTC-USDT-SWAP
+  indexSuffix: '-USDT', // Index used for basis: BTC → BTC-USDT
+  instType: 'SWAP',
+  liveState: 'live',
+  /** OKX open-interest history periods for the scored intervals. */
+  oiPeriod: { '5m': '5m', '15m': '5m', '1h': '1H', '4h': '4H', '1d': '1D' } as Partial<
+    Record<CandleInterval, string>
+  >,
+  /** OKX candle bars for mark/index price history (basis). */
+  bar: { '5m': '5m', '15m': '15m', '1h': '1H', '4h': '4H', '1d': '1D' } as Partial<
+    Record<CandleInterval, string>
+  >,
+  historyLimit: 100, // Max points per OKX history request
+  liquidationLimit: 100, // Recent liquidation orders fetched
+  fundingBaseHours: 8, // Funding rates are normalized to this period (most perps settle every 8h)
+  okCode: '0', // OKX success code in every response body
+  instrumentsCacheMs: 60 * 60 * 1000,
+  cacheMs: 30_000, // Derivatives panel responses are cached this long (web)
+} as const;
+
 /** Shared settings for history, the live feed, and the browser stream. */
 export const MARKET_DATA = {
   requestTimeoutMs: 10_000, // Provider REST calls
+  /** Minimum gap between requests to one venue (ms): Coinbase allows ~10 public requests/s,
+   *  OKX ~20 per 2 s per endpoint, Alpaca 200/min on the free plan. */
+  minRequestGapMs: { coinbase: 120, okx: 110, alpaca: 300 } as Record<string, number>,
+  retryAttempts: 4, // Retries after HTTP 429 / 5xx / network errors
+  retryBaseMs: 500, // Backoff doubles from here (plus jitter), or follows Retry-After
   historyBars: 500, // Bars a Price Chart loads
   maxHistoryBars: 1500, // Upper bound a client may request
   cacheRetryAfterMs: 30_000, // After a candle-cache (DB) failure, go provider-only this long

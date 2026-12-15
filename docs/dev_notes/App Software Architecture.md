@@ -86,9 +86,9 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 | `ui_text.ts` | User-facing copy that isn't site metadata (Phase 0 placeholder page) |
 | `health.ts` | Health-check paths, status values, timeouts |
 | `database.ts` | Pool size, timeouts, migration paths, Redis connect timeout |
-| `assets.ts` | Asset classes (default groups added in Phase 4) |
+| `assets.ts` | Asset classes, the 23 built-in groups (with each group's `memberClass`), `GROUP_LIMITS` |
 | `timeframes.ts` | Scalp / Intraday / Swing definitions and candle intervals |
-| `scoring.ts` | 0–100 score scale and label bands |
+| `scoring.ts` | 0–100 score scale and bands; components and weights per timeframe; normalization, feature, confidence, group and market parameters; `SCORE_SERVICE` cadence + Redis keys; `VALIDATION` |
 | `external_links.ts`, `ui_config.ts` | Placeholders |
 
 - **Secrets / environment-specific values** → a single root **`.env`** (template: `.env.example`). It is loaded by:
@@ -116,6 +116,9 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 | `/api/candles` | `src/app/api/candles/route.ts` | Candle history (cached in Postgres, filled from the provider) |
 | `/api/assets/search` | `src/app/api/assets/search/route.ts` | Provider symbol search for the subject picker |
 | `/api/stream` | `src/app/api/stream/route.ts` | SSE live trades + feed status, via `src/server/live-hub.ts` (one Redis subscriber per server) |
+| `/api/scores` | `src/app/api/scores/route.ts` | Latest score snapshots from Redis (`?timeframes=`); `status` ok / waiting / noRedis |
+| `/api/groups` | `src/app/api/groups/route.ts` | GET merged groups; POST / PUT / DELETE edits and custom groups; publishes `tcc:groups:changed` |
+| `/api/derivatives` | `src/app/api/derivatives/route.ts` | OKX funding / OI / basis / liquidations for a crypto asset (`?symbol=&interval=`), cached 30s |
 | `/api/health` | `src/app/api/health/route.ts` | `{ service, status, time }` |
 | `/robots.txt`, `/sitemap.xml`, `/manifest.webmanifest` | `robots.ts`, `sitemap.ts`, `manifest.ts` | From `site_metadata.ts`. Robots disallow everything while TCC is private. |
 | 404 / error / loading | `not-found.tsx`, `error.tsx`, `loading.tsx` | Copy from `site_metadata.ts` |
@@ -123,6 +126,7 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 - **Panel system (Phase 1):** app shell, dockview panel system, workspaces, link-color bus and shortcut layer. Code map and design: `Features/1 - Panel & Workspace System.md` §4.
 - **Market data (Phase 2):** `src/server/market.ts` (shared `MarketDirectory`), `src/lib/market/*` (history fetch, shared browser stream, search, formatting), Price Chart body in `src/components/panels/bodies/`. Design: `Features/2 - Market Data & Price Chart.md`.
 - **Technical analysis (Phase 3):** `src/lib/market/candle-feed.ts` (history + live bars for any panel), `overlays.ts` + `chart-plots.ts` (chart indicators), `TechnicalSentimentBody.tsx`. Design: `Features/3 - Technical Analysis.md`.
+- **Scores & groups (Phase 4):** `src/lib/scores/` (shared 15s poll of `/api/scores`; `useSubjectScore` with a browser fallback), `src/lib/groups/store.ts`, the six score panel bodies + `components/scores/parts.tsx`, `components/shell/GroupEditor.tsx`. Design: `Features/4 - Scores & Groups.md`.
 
 ## 6. Worker (`apps/worker`)
 
@@ -130,7 +134,8 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 - `src/health.ts`: dependency checks with timeouts. A check reports `not_configured` (instead of failing) when its URL is missing. `summarizeHealth()` gives `ok` / `degraded` / `down`.
 - `src/env.ts`: loads and validates env (incl. optional `ALPACA_API_KEY` / `ALPACA_API_SECRET`).
 - `src/market/` (Phase 2): `LiveMarketService` streams the symbols browsers watch (Redis `tcc:md:want:*` keys) from Coinbase/Alpaca WebSockets, publishes 250ms trade batches to `tcc:md:trades:<SYM>`, and saves closed 1m bars. See `Features/2 - Market Data & Price Chart.md`.
-- *(planned)* BullMQ queues and jobs: indicators/scores (3–4), news pipeline + Surge Mode (6), forecast simulations (7). The full job table is in the plan, §8.
+- `src/scores/` (Phase 4): `ScoreService` recomputes every timeframe on its own cadence (60s / 5m / 15m) via `ScoreEngine`, writes snapshots to Redis (`tcc:scores:<tf>`), publishes `tcc:scores:updated`, upserts history into `scores`, and reruns at once on `tcc:groups:changed`. `/health` reports each timeframe's last run. `src/scripts/validate-scores.ts` = `npm run report:scores`.
+- *(planned)* BullMQ queues and jobs: news pipeline + Surge Mode (6), forecast simulations (7). The full job table is in the plan, §8.
 
 ## 7. Database (`packages/data`)
 
@@ -143,7 +148,8 @@ Postgres 17 + TimescaleDB (Docker image `timescale/timescaledb:latest-pg17`). Dr
 | `users` | Single user for now; multi-user ready |
 | `user_preferences` | Shortcut overrides, current workspace per section, theme |
 | `assets` | Asset registry (`symbol` + `asset_class` unique; price-of-record venue) |
-| `asset_groups` / `asset_group_members` | Built-in sector groups (`owner_user_id` null) and user groups; optional fixed weights |
+| `asset_groups` | The user's edited copies of built-in groups (`slug` = built-in id) and custom groups (`custom-…`): `name`, `symbols text[]`, `hidden`. Built-ins themselves live in config |
+| `scores` | Score history: `subject` (`asset:BTC`, `group:defi`, `composite:crypto`, `market`), `timeframe`, bar `ts`, score, confidence, components (jsonb), price; **hypertable** on `ts` |
 | `workspaces` | Saved panel layouts: dockview layout JSON (null = built-in not yet opened) + derived `PanelInstance[]`, sort order (Alt+Shift+N), built-in key, `hidden` |
 | `candles` | OHLCV per asset + venue + interval (`1m`…`1d`); PK `(asset_id, venue, interval, ts)`; **TimescaleDB hypertable** on `ts`. A cache of provider history plus live 1m bars from the worker |
 
@@ -152,6 +158,7 @@ Postgres 17 + TimescaleDB (Docker image `timescale/timescaledb:latest-pg17`). Dr
 - `0001_timescale_hypertable.sql`: custom; enabled TimescaleDB and made the (since dropped) `candles_1m` a hypertable.
 - `0002_*.sql`: workspace `hidden` column; `layout` and `saved_at` nullable.
 - `0003_candles_table.sql`, `0004_drop_candles_1m.sql`, `0005_candles_hypertable.sql` (custom): the per-interval `candles` hypertable replaces `candles_1m`. (Split in steps so drizzle-kit didn't prompt about a rename.)
+- `0006_group_symbols.sql` (groups `symbols` + `hidden`; `asset_group_members` dropped), `0007_scores_table.sql`, `0008_scores_hypertable.sql` (custom).
 
 **Repositories** (`src/repositories.ts`, used by the web API): `ensureLocalUser`, `listWorkspaces`, `replaceWorkspaces` (transactional replace-set per user + section), `getPreferences`, `savePreferences`.
 
@@ -159,7 +166,9 @@ Generate new migrations with `npm run db:generate`. Apply them with `npm run db:
 
 Market data access (`src/market/candle-store.ts`): `ensureAsset`, `readCandles`, `upsertCandles`, `loadHistory` (cache-then-provider). Continuous aggregates were dropped from the plan (see the Phase 2 feature doc §4.1).
 
-*(planned, Phase 4)* score history; *(Phase 6)* news items/clusters; *(Phase 7)* saved forecasts.
+Phase 4: `src/groups.ts` (merge built-ins with edits, CRUD), `src/score-store.ts` (score history), `src/scoring-engine.ts` (load candles + derivatives, compute snapshots), `src/derivatives/okx.ts` (OKX public API). `src/market/http.ts` paces requests per venue and retries 429/5xx with backoff. `MarketDirectory.resolve` keeps built-in group members in their group's asset class.
+
+*(planned, Phase 6)* news items/clusters; *(Phase 7)* saved forecasts.
 
 ## 8. Shared math (`packages/core`)
 
@@ -168,6 +177,7 @@ Market data access (`src/market/candle-store.ts`): `ensureAsset`, `readCandles`,
 - `src/candles.ts` (Phase 2): `bucketStart`, `aggregateCandles`, `applyTradeBatch` (shared by the worker's 1m bars and the chart's live bar), `mergeCandles`, `TradeBatch` type.
 - `src/indicators/` (Phase 3): the TA library, TA-Lib-parity tested against `__fixtures__/reference.json` (generated by `scripts/reference/generate_indicator_fixtures.py`, Python + TA-Lib, dev only).
 - `src/technical.ts` (Phase 3): Technical Sentiment readings (`technicalSnapshot`, `technicalSentiment`). See `Features/3 - Technical Analysis.md`.
+- `src/scoring/` (Phase 4): causal score series for assets, groups and the market, the snapshot builder and the validation statistics. See `Features/4 - Scores & Groups.md`.
 - *(planned)* scoring engine (4), `risk/` (5), `forecast/` (7).
 
 ## 9. Local development

@@ -1,22 +1,37 @@
 import { createServer } from 'node:http';
 import { HEALTH } from '@tcc/config/health';
-import { createDb } from '@tcc/data';
+import {
+  AlpacaProvider,
+  CoinbaseProvider,
+  createDb,
+  MarketDirectory,
+  OkxDerivatives,
+} from '@tcc/data';
 import { findFreePort } from '@tcc/node-utils';
 import { env } from './env';
 import { checkDatabase, checkRedis, summarizeHealth, type HealthReport } from './health';
 import { LiveMarketService } from './market/service';
+import { ScoreService } from './scores/service';
 
-// Live market data needs Redis (to hear what browsers watch and to publish trades).
+// Live market data and scores need Redis (to hear what browsers watch, publish trades, and hand
+// score snapshots to the web app).
 const dbHandle = env.DATABASE_URL ? createDb(env.DATABASE_URL) : null;
+const alpaca = { key: env.ALPACA_API_KEY, secret: env.ALPACA_API_SECRET };
 const live = env.REDIS_URL
-  ? new LiveMarketService({
+  ? new LiveMarketService({ redisUrl: env.REDIS_URL, db: dbHandle?.db ?? null, alpaca })
+  : null;
+const scores = env.REDIS_URL
+  ? new ScoreService({
       redisUrl: env.REDIS_URL,
       db: dbHandle?.db ?? null,
-      alpaca: { key: env.ALPACA_API_KEY, secret: env.ALPACA_API_SECRET },
+      market: new MarketDirectory([new CoinbaseProvider(), new AlpacaProvider(alpaca)]),
+      derivatives: new OkxDerivatives(),
     })
   : null;
-if (live) live.start();
-else console.log('[worker] REDIS_URL not set; live market data disabled');
+if (live && scores) {
+  live.start();
+  scores.start();
+} else console.log('[worker] REDIS_URL not set; live market data and scores disabled');
 
 async function buildHealthReport(): Promise<HealthReport> {
   const [database, redis] = await Promise.all([
@@ -30,6 +45,7 @@ async function buildHealthReport(): Promise<HealthReport> {
     time: new Date().toISOString(),
     dependencies,
     feeds: live?.feedStatus() ?? {},
+    scores: scores?.report() ?? {},
   };
 }
 
@@ -64,7 +80,7 @@ server.listen(port, () => {
 
 function shutdown(signal: string) {
   console.log(`[worker] ${signal} received, shutting down`);
-  void Promise.allSettled([live?.stop(), dbHandle?.close()]).then(() =>
+  void Promise.allSettled([live?.stop(), scores?.stop(), dbHandle?.close()]).then(() =>
     server.close(() => process.exit(0)),
   );
 }

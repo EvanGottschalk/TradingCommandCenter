@@ -1,6 +1,6 @@
 # App UI Architecture
 
-**Last updated:** 2026-12-14 (end of Phase 3)
+**Last updated:** 2026-12-14 (end of Phase 4)
 
 How each part of the TCC interface connects to the others. Built parts are marked **[built]**; everything else is **[planned]** with its phase. Full panel-system details: `Features/1 - Panel & Workspace System.md`.
 
@@ -8,7 +8,7 @@ How each part of the TCC interface connects to the others. Built parts are marke
 
 ## 1. Current state [built, Phase 1]
 
-The structure in §2 is built: `/` redirects to `/analysis`; the shell, top bar, Workspace/Window menus, Ctrl+K palette, Keyboard Shortcuts editor, dockview workspace, link colors and the six built-in workspaces all work. The **Price Chart** panel is live (Phase 2: candles, volume, interval switcher, live badge; Phase 3: *Indicators* menu with overlays and panes). The **Technical Sentiment** panel shows raw indicator readings (Phase 3; see `Features/3 - Technical Analysis.md`). Other panel bodies are placeholders until their phases (scores in 4, risk in 5, news in 6, forecast in 7). `/settings` holds the shortcut editor and "Reset all workspaces". 404 and error pages are unchanged from Phase 0.
+The structure in §2 is built: `/` redirects to `/analysis`; the shell, top bar, Workspace/Window menus, Ctrl+K palette, Keyboard Shortcuts editor, dockview workspace, link colors and the six built-in workspaces all work. The **Price Chart** panel is live (Phase 2: candles, volume, interval switcher, live badge; Phase 3: *Indicators* menu with overlays and panes). The **Technical Sentiment** panel shows indicator readings (Phase 3) plus the TA score and a group/market view (Phase 4). The Phase 4 score panels are live: **Market Pulse, Group Heatmap, Watchlist / Screener, Scorecard, Breadth, Derivatives**, plus the **group editor** dialog (see `Features/4 - Scores & Groups.md`). Score colors use a diverging scale (bearish ↔ gray `scoreNeutral` ↔ bullish) with the number always shown; charts have hover tooltips and never two y-axes. Other panel bodies are placeholders until their phases (risk in 5, news in 6, forecast in 7). `/settings` holds the shortcut editor, *Asset groups* (opens the group editor) and "Reset all workspaces". 404 and error pages are unchanged from Phase 0.
 
 ## 2. Structure [built, Phase 1]
 

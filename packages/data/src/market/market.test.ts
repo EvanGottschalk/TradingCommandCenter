@@ -2,8 +2,45 @@ import { describe, expect, it } from 'vitest';
 import { parseAlpacaAssets, parseAlpacaBars } from './alpaca';
 import { barsToFetch } from './candle-store';
 import { coinbaseProductId, parseCoinbaseCandles, parseCoinbaseProducts } from './coinbase';
-import { rankSymbols } from './directory';
-import type { SymbolInfo } from './types';
+import { MarketDirectory, rankSymbols } from './directory';
+import type { MarketDataProvider, SymbolInfo } from './types';
+
+describe('MarketDirectory.resolve', () => {
+  const info = (symbol: string, assetClass: 'crypto' | 'equity'): SymbolInfo => ({
+    symbol,
+    name: symbol,
+    assetClass,
+    venue: assetClass === 'crypto' ? 'coinbase' : 'alpaca',
+    providerSymbol: symbol,
+    quoteCurrency: 'USD',
+  });
+  const provider = (venue: string, list: SymbolInfo[]): MarketDataProvider => ({
+    venue,
+    available: () => true,
+    listSymbols: async () => list,
+    getCandles: async () => [],
+  });
+
+  it('keeps built-in group members in their group’s class', async () => {
+    // META is in Mega-cap Tech (equity); a same-named crypto token must not match it.
+    const cryptoOnly = new MarketDirectory([provider('coinbase', [info('META', 'crypto')])]);
+    expect(await cryptoOnly.resolve('META')).toBeNull();
+    const both = new MarketDirectory([
+      provider('coinbase', [info('META', 'crypto'), info('BTC', 'crypto')]),
+      provider('alpaca', [info('META', 'equity')]),
+    ]);
+    expect((await both.resolve('meta'))?.assetClass).toBe('equity');
+    expect((await both.resolve('BTC'))?.assetClass).toBe('crypto');
+  });
+
+  it('uses the resolution order for symbols outside the built-in groups', async () => {
+    const dir = new MarketDirectory([
+      provider('alpaca', [info('ZZZ', 'equity')]),
+      provider('coinbase', [info('ZZZ', 'crypto')]),
+    ]);
+    expect((await dir.resolve('ZZZ'))?.assetClass).toBe('crypto');
+  });
+});
 
 describe('coinbase parsing', () => {
   it('converts newest-first string candles to ascending numbers', () => {

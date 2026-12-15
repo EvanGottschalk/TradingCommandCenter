@@ -71,15 +71,17 @@ function WorkspaceMenu() {
         <Icon name="chevronDown" size={12} />
       </button>
       <Popover anchorRef={ref} open={open} onClose={close} width={MENUS.wideWidth}>
-        {visibleWorkspaces(workspaces).map((w, i) => (
-          <WorkspaceMenuItem
-            key={w.id}
-            id={w.id}
-            name={w.name}
-            index={i}
-            checked={w.id === currentId}
-          />
-        ))}
+        <div onClick={close}>
+          {visibleWorkspaces(workspaces).map((w, i) => (
+            <WorkspaceMenuItem
+              key={w.id}
+              id={w.id}
+              name={w.name}
+              index={i}
+              checked={w.id === currentId}
+            />
+          ))}
+        </div>
         <MenuSeparator />
         <MenuItem
           label={WORKSPACE_MENU.saveChanges}

@@ -1,4 +1,5 @@
 import { DEFAULT_GROUPS } from '@tcc/config/assets';
+import { groupName, useGroupStore } from '../groups/store';
 import { ASSET_SYMBOL_PATTERN } from '@tcc/config/subjects';
 import {
   DEFAULT_ASSET_SYMBOL,
@@ -10,9 +11,7 @@ import { DEFAULT_TIMEFRAME } from '@tcc/config/timeframes';
 import { PANEL_CHROME_TEXT } from '@tcc/config/ui_text';
 import type { PanelParams, Subject } from './types';
 
-export function groupName(id: string): string {
-  return DEFAULT_GROUPS.find((g) => g.id === id)?.name ?? id;
-}
+export { groupName };
 
 /** Full label, e.g. "Market", "Crypto Majors", "BTC". */
 export function subjectLabel(subject: Subject): string {
@@ -67,7 +66,9 @@ export function parseTypedSubject(text: string): Subject | null {
   const t = text.trim();
   if (!t) return null;
   const lower = t.toLowerCase();
-  const group = DEFAULT_GROUPS.find((g) => g.id === lower || g.name.toLowerCase() === lower);
+  const group = useGroupStore
+    .getState()
+    .groups.find((g) => g.id === lower || g.name.toLowerCase() === lower);
   if (group) return { kind: 'group', id: group.id };
   const symbol = t.toUpperCase();
   return ASSET_SYMBOL_PATTERN.test(symbol) ? { kind: 'asset', symbol } : null;

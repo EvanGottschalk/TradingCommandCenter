@@ -1,32 +1,52 @@
 'use client';
 
-// Technical Sentiment panel (Phase 3: raw readings). For an asset + timeframe it shows every
-// indicator reading grouped by component (trend, momentum, volatility, volume/flow, structure,
-// statistical), each tagged bullish / bearish / neutral, plus what changed in the last few bars.
-// The 0–100 TA score that weighs these readings arrives in Phase 4.
-import { useMemo, useRef, useState } from 'react';
+// Technical Sentiment panel. For an asset + timeframe: the 0–100 TA score, every indicator
+// reading grouped by component (trend, momentum, volatility, volume/flow, structure, statistical)
+// with each scored component's score, each reading tagged bullish / bearish / neutral, and what
+// changed in the last few bars. For a group or the market: the aggregate TA score, its components
+// and the members ranked by TA score (click one to send it to the link color).
+import { Fragment, useMemo, useRef, useState } from 'react';
 import {
   NON_DIRECTIONAL_GROUPS,
   READING_GROUPS,
+  scoreBand,
   signalTally,
   technicalSentiment,
+  type AssetScore,
   type Reading,
   type ReadingChange,
+  type ScoreSnapshot,
   type Signal,
 } from '@tcc/core';
 import { API_ERROR_CODES } from '@tcc/config/api_routes';
 import type { AssetClass } from '@tcc/config/assets';
 import { TECHNICAL_INTERVAL, TECHNICAL_READINGS } from '@tcc/config/indicators';
+import { TA_COMPONENTS, type ScoreBandId } from '@tcc/config/scoring';
 import { THEME } from '@tcc/config/theme';
 import { INTERVAL_LABELS } from '@tcc/config/timeframes';
-import { TECHNICAL_PANEL } from '@tcc/config/ui_config';
-import { PRICE_CHART_TEXT, TECHNICAL_TEXT } from '@tcc/config/ui_text';
+import { SCORE_UI, TECHNICAL_PANEL } from '@tcc/config/ui_config';
+import { PRICE_CHART_TEXT, SCORE_TEXT, TECHNICAL_TEXT } from '@tcc/config/ui_text';
 import { useCandleFeed } from '@/lib/market/candle-feed';
 import { formatDetail, formatReading, priceDecimals } from '@/lib/market/format';
 import { useLiveStatus } from '@/lib/market/live';
+import { useScoresFeed } from '@/lib/scores/store';
+import { scoredMembers, useSubjectScore, type SubjectScoreResult } from '@/lib/scores/subject';
 import { themeColor, themeFont } from '@/lib/theme-vars';
 import { useElementSize } from '@/lib/use-element-size';
+import { useSendSubject } from '@/lib/workspace/send';
+import type { Subject } from '@/lib/workspace/types';
+import {
+  fmtScore,
+  ScoreBar,
+  ScoresGate,
+  scoreColor,
+  ScoreValue,
+  UpdatedAgo,
+} from '../../scores/parts';
 import type { PanelBodyProps } from '../registry';
+
+const isTaComponent = (id: string): id is (typeof TA_COMPONENTS)[number] =>
+  (TA_COMPONENTS as readonly string[]).includes(id);
 
 const C = THEME.colors;
 const SIGNAL_COLOR: Record<Signal, string> = {
@@ -38,9 +58,42 @@ const SIGNAL_COLOR: Record<Signal, string> = {
 const describe = (s: { signal: Signal; state?: string }) =>
   s.state ? (TECHNICAL_TEXT.states[s.state] ?? s.state) : TECHNICAL_TEXT.signals[s.signal];
 
-export function TechnicalSentimentBody({ params }: PanelBodyProps) {
+const bandOf = (score: number | null): ScoreBandId | null =>
+  score === null ? null : (scoreBand(score).id as ScoreBandId);
+
+export function TechnicalSentimentBody(props: PanelBodyProps) {
   const rootRef = useRef<HTMLDivElement>(null);
-  const { width, visible } = useElementSize(rootRef);
+  const { visible } = useElementSize(rootRef);
+  useScoresFeed(visible);
+  const scored = useSubjectScore(props.params.subject, props.params.timeframe, visible);
+  return (
+    <div
+      ref={rootRef}
+      className="flex h-full flex-col text-xs"
+      style={{ fontFamily: themeFont('data') }}
+    >
+      {props.params.subject.kind === 'asset' ? (
+        <AssetReadings {...props} visible={visible} score={scored.result} />
+      ) : (
+        <ScoresGate ready={!!scored.snapshot}>
+          {scored.result && scored.snapshot ? (
+            <AggregateTa {...props} r={scored.result} snapshot={scored.snapshot} />
+          ) : (
+            <Message>{SCORE_TEXT.noScore}</Message>
+          )}
+        </ScoresGate>
+      )}
+    </div>
+  );
+}
+
+function AssetReadings({
+  params,
+  visible,
+  score,
+}: PanelBodyProps & { visible: boolean; score: SubjectScoreResult | null }) {
+  const rootRef = useRef<HTMLDivElement>(null);
+  const { width } = useElementSize(rootRef);
   const [retry, setRetry] = useState(0);
   const isAsset = params.subject.kind === 'asset';
   const symbol = params.subject.kind === 'asset' ? params.subject.symbol : '';
@@ -64,10 +117,11 @@ export function TechnicalSentimentBody({ params }: PanelBodyProps) {
 
   const compact = width > 0 && width < TECHNICAL_PANEL.compactWidth;
 
+  const asset = score?.kind === 'asset' ? score.score : null;
+  const ta = asset?.taScore ?? null;
+
   let body: React.ReactNode;
-  if (!isAsset) {
-    body = <Message>{TECHNICAL_TEXT.assetsOnly}</Message>;
-  } else if (!feed) {
+  if (!feed) {
     body = <Message>{TECHNICAL_TEXT.loading}</Message>;
   } else if (feed.status === 'error') {
     body =
@@ -110,6 +164,10 @@ export function TechnicalSentimentBody({ params }: PanelBodyProps) {
           className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-[11px]"
           style={{ borderColor: themeColor('border'), color: themeColor('textMuted') }}
         >
+          <span className="inline-flex items-center gap-1.5" title={TECHNICAL_TEXT.taScoreTitle}>
+            <span style={{ color: themeColor('textFaint') }}>{TECHNICAL_TEXT.taScore}</span>
+            <ScoreValue score={ta} band={bandOf(ta)} size="md" />
+          </span>
           <span style={{ color: themeColor('text') }}>
             {symbol}
             {feed.history.name && (
@@ -119,7 +177,6 @@ export function TechnicalSentimentBody({ params }: PanelBodyProps) {
           <span>{TECHNICAL_TEXT.basedOn(snap.bars, INTERVAL_LABELS[interval])}</span>
           <TallyBar totals={totals} />
           <div className="flex-1" />
-          <span style={{ color: themeColor('textFaint') }}>{TECHNICAL_TEXT.scorePending}</span>
           <span
             className="inline-block h-1.5 w-1.5 rounded-full"
             title={status === 'live' ? PRICE_CHART_TEXT.live : PRICE_CHART_TEXT.offlineHint}
@@ -145,6 +202,9 @@ export function TechnicalSentimentBody({ params }: PanelBodyProps) {
                         {!NON_DIRECTIONAL_GROUPS.includes(group) && (
                           <TallyBar totals={tally[group]} small />
                         )}
+                        {isTaComponent(group) && asset && (
+                          <ComponentChip score={asset.components[group] ?? null} />
+                        )}
                       </span>
                     </th>
                   </tr>
@@ -161,13 +221,137 @@ export function TechnicalSentimentBody({ params }: PanelBodyProps) {
   }
 
   return (
-    <div
-      ref={rootRef}
-      className="flex h-full flex-col text-xs"
-      style={{ fontFamily: themeFont('data') }}
-    >
+    <div ref={rootRef} className="flex min-h-0 flex-1 flex-col">
       {body}
     </div>
+  );
+}
+
+/** A component's score next to its reading-group heading. */
+function ComponentChip({ score }: { score: number | null }) {
+  return (
+    <span
+      className="inline-block min-w-7 rounded-sm px-1 text-center tracking-normal tabular-nums"
+      style={{ background: scoreColor(score), color: themeColor('text') }}
+      title={TECHNICAL_TEXT.componentScoreTitle}
+    >
+      {fmtScore(score)}
+    </span>
+  );
+}
+
+/** Group / market: aggregate TA score, its components, members ranked by TA score. */
+function AggregateTa({
+  params,
+  r,
+  snapshot,
+}: PanelBodyProps & { r: SubjectScoreResult; snapshot: ScoreSnapshot }) {
+  const send = useSendSubject(params);
+  const s = r.score;
+  const ta = s.taScore;
+  const members = useMemo(
+    () =>
+      scoredMembers(r, snapshot)
+        .sort((a, b) => (b.taScore ?? -1) - (a.taScore ?? -1))
+        .slice(0, SCORE_UI.groupMembersShown),
+    [r, snapshot],
+  );
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div
+        className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b px-3 py-2 text-[11px]"
+        style={{ borderColor: themeColor('border'), color: themeColor('textMuted') }}
+      >
+        <span className="inline-flex items-center gap-1.5" title={TECHNICAL_TEXT.taScoreTitle}>
+          <span style={{ color: themeColor('textFaint') }}>{TECHNICAL_TEXT.taScore}</span>
+          <ScoreValue score={ta} band={bandOf(ta)} size="md" />
+        </span>
+        <span style={{ color: themeColor('textFaint') }}>{TECHNICAL_TEXT.aggregateNote}</span>
+        <div className="flex-1" />
+        <UpdatedAgo at={snapshot.computedAt} />
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+        <div className="grid grid-cols-[auto_2.5rem_1fr] items-center gap-x-3 gap-y-1.5 pt-3">
+          {TA_COMPONENTS.map((id) => {
+            const v = s.components[id] ?? null;
+            return (
+              <Fragment key={id}>
+                <span style={{ color: themeColor('textMuted') }}>{SCORE_TEXT.components[id]}</span>
+                <span className="text-right tabular-nums" style={{ color: themeColor('text') }}>
+                  {fmtScore(v)}
+                </span>
+                <ScoreBar score={v} />
+              </Fragment>
+            );
+          })}
+        </div>
+        <div
+          className="pt-4 pb-1 text-[10px] tracking-[0.15em] uppercase"
+          style={{ color: themeColor('textFaint') }}
+        >
+          {TECHNICAL_TEXT.membersHeading}
+        </div>
+        <table className="w-full border-collapse">
+          <thead>
+            <tr
+              className="text-[10px] tracking-[0.1em] uppercase"
+              style={{ color: themeColor('textFaint') }}
+            >
+              <th className="py-1 text-left font-normal">{TECHNICAL_TEXT.memberColumns.symbol}</th>
+              <th className="py-1 pl-3 text-right font-normal">
+                {TECHNICAL_TEXT.memberColumns.ta}
+              </th>
+              {TA_COMPONENTS.map((id) => (
+                <th
+                  key={id}
+                  className="py-1 pl-3 text-right font-normal"
+                  title={SCORE_TEXT.components[id]}
+                >
+                  {TECHNICAL_TEXT.componentShort[id]}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {members.map((a) => (
+              <MemberRow key={a.symbol} a={a} send={send} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function MemberRow({ a, send }: { a: AssetScore; send: ((s: Subject) => void) | null }) {
+  return (
+    <tr
+      onClick={() => send?.({ kind: 'asset', symbol: a.symbol })}
+      title={send ? SCORE_TEXT.sendHint : SCORE_TEXT.linkFirst}
+      className="cursor-pointer border-b hover:bg-[var(--tcc-color-surface-hover)]"
+      style={{ borderColor: themeColor('border'), height: SCORE_UI.tableRowHeight }}
+    >
+      <td style={{ color: themeColor('text') }}>{a.symbol}</td>
+      <td className="pl-3 text-right">
+        <span
+          className="inline-block min-w-7 rounded-sm px-1 text-center tabular-nums"
+          style={{ background: scoreColor(a.taScore), color: themeColor('text') }}
+        >
+          {fmtScore(a.taScore)}
+        </span>
+      </td>
+      {TA_COMPONENTS.map((id) => (
+        <td
+          key={id}
+          className="pl-3 text-right tabular-nums"
+          style={{ color: themeColor('textMuted') }}
+          title={SCORE_TEXT.components[id]}
+        >
+          {fmtScore(a.components[id] ?? null)}
+        </td>
+      ))}
+    </tr>
   );
 }
 

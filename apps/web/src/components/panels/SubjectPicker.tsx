@@ -1,7 +1,8 @@
 'use client';
 
 import { useMemo, useState, type RefObject } from 'react';
-import { DEFAULT_GROUPS, QUICK_PICK_ASSETS } from '@tcc/config/assets';
+import { QUICK_PICK_ASSETS } from '@tcc/config/assets';
+import { useGroupStore, visibleGroups } from '@/lib/groups/store';
 import { PANEL_TYPES, type PanelTypeId, type SubjectKind } from '@tcc/config/panels';
 import { PANEL_CHROME_TEXT } from '@tcc/config/ui_text';
 import { MENUS } from '@tcc/config/ui_config';
@@ -30,12 +31,15 @@ export function SubjectPicker({
   const kinds = PANEL_TYPES[type].subjectKinds as readonly SubjectKind[];
   const q = query.trim().toLowerCase();
 
+  const allGroups = useGroupStore((s) => s.groups);
   const groups = useMemo(
     () =>
       kinds.includes('group')
-        ? DEFAULT_GROUPS.filter((g) => !q || g.name.toLowerCase().includes(q) || g.id.includes(q))
+        ? visibleGroups(allGroups).filter(
+            (g) => !q || g.name.toLowerCase().includes(q) || g.id.includes(q),
+          )
         : [],
-    [kinds, q],
+    [kinds, q, allGroups],
   );
   const search = useAssetSearch(query, open && kinds.includes('asset'));
   // Quick picks matching the query, then provider search results (with names), de-duplicated.

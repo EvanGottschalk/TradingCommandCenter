@@ -1,7 +1,9 @@
 'use client';
 
 import { useEffect, type ReactNode } from 'react';
+import { loadGroups } from '@/lib/groups/store';
 import { attachShortcutWindow } from '@/lib/shortcuts/handler';
+import { GroupEditor } from './GroupEditor';
 import { usePrefsStore } from '@/lib/workspace/prefs';
 import { useUiStore } from '@/lib/ui-store';
 import { themeColor } from '@/lib/theme-vars';
@@ -31,6 +33,7 @@ function Toast() {
 export function AppShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     void usePrefsStore.getState().load();
+    void loadGroups();
     return attachShortcutWindow(window);
   }, []);
 
@@ -40,6 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <main className="flex min-w-0 flex-1">{children}</main>
       <CommandPalette />
       <ShortcutEditor />
+      <GroupEditor />
       <Toast />
     </div>
   );

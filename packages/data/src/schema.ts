@@ -16,6 +16,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 import { ASSET_CLASSES } from '@tcc/config/assets';
 
 const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull().defaultNow();
@@ -71,32 +72,28 @@ export const assets = pgTable(
   (t) => [uniqueIndex('assets_symbol_class_uq').on(t.symbol, t.assetClass)],
 );
 
+/**
+ * A user's groups (Phase 4). Built-in groups live in config/assets.ts; a row whose slug equals a
+ * built-in id (built_in = true) is the user's edited copy of it, and deleting the row restores the
+ * default. Members are stored as symbols so they can be kept even when no provider serves them
+ * yet (e.g. US stocks before Alpaca keys are set).
+ */
 export const assetGroups = pgTable('asset_groups', {
   id: uuid('id').primaryKey().defaultRandom(),
   slug: text('slug').notNull().unique(),
   name: text('name').notNull(),
   description: text('description'),
-  /** null = built-in default group (seeded from config/assets.ts). */
   ownerUserId: uuid('owner_user_id').references(() => users.id, { onDelete: 'cascade' }),
   builtIn: boolean('built_in').notNull().default(false),
+  symbols: text('symbols')
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
+  /** Hidden from the heatmap and pickers (still scored if another panel shows it). */
+  hidden: boolean('hidden').notNull().default(false),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
-
-export const assetGroupMembers = pgTable(
-  'asset_group_members',
-  {
-    groupId: uuid('group_id')
-      .notNull()
-      .references(() => assetGroups.id, { onDelete: 'cascade' }),
-    assetId: integer('asset_id')
-      .notNull()
-      .references(() => assets.id, { onDelete: 'cascade' }),
-    /** Optional fixed weight; null = weight by liquidity when scoring the group. */
-    weight: doublePrecision('weight'),
-  },
-  (t) => [primaryKey({ columns: [t.groupId, t.assetId] })],
-);
 
 // ---------------------------------------------------------------------------
 // Workspaces (panel layouts). See docs/dev_notes/Features/1 - Panel & Workspace System.md
@@ -153,4 +150,28 @@ export const candles = pgTable(
     volume: doublePrecision('volume').notNull(),
   },
   (t) => [primaryKey({ columns: [t.assetId, t.venue, t.interval, t.ts] })],
+);
+
+// ---------------------------------------------------------------------------
+// Score history (Phase 4; TimescaleDB hypertable on ts, see drizzle/0008_scores_hypertable.sql).
+// One row per subject, timeframe and closed bar, written by the worker's score service. Used by
+// the validation report (npm run report:scores).
+// ---------------------------------------------------------------------------
+export const scores = pgTable(
+  'scores',
+  {
+    /** 'market' | 'composite:<id>' | 'group:<id>' | 'asset:<symbol>' (core SUBJECT_KEYS). */
+    subject: text('subject').notNull(),
+    timeframe: text('timeframe').notNull(),
+    /** Open time of the bar the score is for. */
+    ts: timestamp('ts', { withTimezone: true }).notNull(),
+    score: doublePrecision('score').notNull(),
+    confidence: doublePrecision('confidence').notNull(),
+    /** Component scores (0–100, null = missing). */
+    components: jsonb('components').$type<Record<string, number | null>>().notNull(),
+    /** Asset close on that bar (assets only). */
+    price: doublePrecision('price'),
+    computedAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.subject, t.timeframe, t.ts] })],
 );
