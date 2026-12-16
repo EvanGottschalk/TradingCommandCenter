@@ -2,6 +2,7 @@
 // generic User-Agent and a timeout; responses are treated as untrusted text.
 import { parseFeed, type RawNewsEntry } from '@tcc/core';
 import { CALENDAR, NEWS, NEWS_USER_AGENT, type CalendarImpact } from '@tcc/config/news';
+import { withHostSlot } from '../host-gate';
 
 export class FeedError extends Error {
   constructor(
@@ -15,11 +16,13 @@ export class FeedError extends Error {
 async function fetchText(url: string, accept: string): Promise<string> {
   let res: Response;
   try {
-    res = await fetch(url, {
-      headers: { 'user-agent': NEWS_USER_AGENT, accept },
-      signal: AbortSignal.timeout(NEWS.requestTimeoutMs),
-      redirect: 'follow',
-    });
+    res = await withHostSlot(url, () =>
+      fetch(url, {
+        headers: { 'user-agent': NEWS_USER_AGENT, accept },
+        signal: AbortSignal.timeout(NEWS.requestTimeoutMs),
+        redirect: 'follow',
+      }),
+    );
   } catch (err) {
     throw new FeedError(`request failed: ${err instanceof Error ? err.message : String(err)}`);
   }

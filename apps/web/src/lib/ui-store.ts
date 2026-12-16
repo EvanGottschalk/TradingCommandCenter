@@ -8,6 +8,9 @@ interface UiState {
   /** Group editor dialog: the group id to select, '' for none, null when closed. */
   groupEditor: string | null;
   toast: string | null;
+  /** Performance overlay (Phase 8; palette action or ?perf=1). */
+  perfOpen: boolean;
+  setPerfOpen: (open: boolean) => void;
   setPaletteOpen: (open: boolean) => void;
   setShortcutEditorOpen: (open: boolean) => void;
   setGroupEditor: (group: string | null) => void;
@@ -21,6 +24,8 @@ export const useUiStore = create<UiState>((set) => ({
   shortcutEditorOpen: false,
   groupEditor: null,
   toast: null,
+  perfOpen: false,
+  setPerfOpen: (perfOpen) => set({ perfOpen }),
   setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
   setShortcutEditorOpen: (shortcutEditorOpen) => set({ shortcutEditorOpen }),
   setGroupEditor: (groupEditor) => set({ groupEditor }),

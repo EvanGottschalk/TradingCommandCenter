@@ -7,7 +7,10 @@ import type { Candle } from '@tcc/core';
 import { TradeBatcher, MinuteBarBuilder } from './aggregation';
 import { AlpacaFeed } from './alpaca-feed';
 import { CoinbaseFeed } from './coinbase-feed';
+import { createLogger } from '@tcc/node-utils/logger';
 import type { FeedTrade, SocketFeed } from './socket-feed';
+
+const log = createLogger('market');
 
 export interface LiveServiceOptions {
   redisUrl: string;
@@ -28,14 +31,14 @@ export class LiveMarketService {
 
   constructor(private readonly opts: LiveServiceOptions) {
     this.redis = new Redis(opts.redisUrl, { lazyConnect: false, maxRetriesPerRequest: 2 });
-    this.redis.on('error', (err) => console.warn('[market] redis error:', err.message));
+    this.redis.on('error', (err) => log.warn('redis error', err));
   }
 
   start(): void {
     this.timers.push(setInterval(() => void this.sync(), MARKET_DATA.workerSyncMs));
     this.timers.push(setInterval(() => this.publish(), MARKET_DATA.publishThrottleMs));
     void this.sync();
-    console.log('[market] live service started');
+    log.info('live service started');
   }
 
   async stop(): Promise<void> {
@@ -70,7 +73,7 @@ export class LiveMarketService {
     try {
       infos = await this.readWanted();
     } catch (err) {
-      console.warn('[market] could not read wanted symbols', err);
+      log.warn('could not read wanted symbols', err);
       return;
     }
     const byVenue = new Map<string, string[]>();
@@ -130,7 +133,7 @@ export class LiveMarketService {
 
   private onStatus(venue: string, connected: boolean): void {
     this.status.set(venue, connected);
-    console.log(`[market] ${venue} feed ${connected ? 'connected' : 'disconnected'}`);
+    log.info(`${venue} feed ${connected ? 'connected' : 'disconnected'}`);
     const payload = JSON.stringify({ venue, connected });
     void this.redis.set(LIVE_KEYS.statusKey(venue), payload).catch(() => {});
     void this.redis.publish(LIVE_KEYS.status, payload).catch(() => {});
@@ -147,7 +150,7 @@ export class LiveMarketService {
       }
       await upsertCandles(db, assetId, info.venue, '1m', [bar]);
     } catch (err) {
-      console.warn(`[market] could not save ${info.symbol} 1m bar`, err);
+      log.warn(`could not save ${info.symbol} 1m bar`, err);
     }
   }
 }

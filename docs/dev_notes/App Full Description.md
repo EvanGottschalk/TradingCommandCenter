@@ -1,6 +1,6 @@
 # App Full Description
 
-**Last updated:** 2026-12-14 (end of Phase 4. Most features below are planned; see "Status")
+**Last updated:** 2026-12-16 (end of Phase 8: the initial plan is complete; see "Status")
 
 ## What TradingCommandCenter is
 
@@ -66,6 +66,7 @@ Market Pulse, Group Heatmap, Watchlist / Screener, Price Chart, Technical Sentim
 | Risk tools | **Built** (Phase 5: GARCH volatility and expected move, VaR/CVaR three ways, beta/correlation, performance stats, position sizer with liquidation check, Correlation Matrix; crypto live, US stocks once Alpaca keys are added) |
 | News, sentiment, Surge Mode | **Built** (Phase 6: 10 news sources, story clustering and impact scores, the FA component in every score, crypto bellwether surge detection with Event Cards, economic calendar; LLM scoring once an Anthropic API key is added, US stock bellwethers once Alpaca keys are added) |
 | Forecast Tool | **Built** (Phase 7: four questions over 15 minutes to 30 days, four blended models with a confidence label, a calibration report showing the blend beats the base rate on every question, levels drawn on linked charts and picked from them, a stop suggestion for the sizer, and a journal that scores saved forecasts automatically) |
+| Polish and hardening | **Built** (Phase 8: a command palette that searches every asset and ranks results, per-panel crash isolation, Retry / stale / offline states, shared polling that pauses in background tabs, request limits and logging on the server, and a performance overlay with a 16-panel stress workspace) |
 | Trade and Automation sections | Future (see `App Future Features To-do List.md`) |
 
 TCC provides analysis and probabilities, not financial advice.

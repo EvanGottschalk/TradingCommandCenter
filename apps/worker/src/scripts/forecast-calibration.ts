@@ -3,6 +3,7 @@
 // database (the Forecast panel shows the newest). Run with `npm run report:forecast`.
 import {
   calibrationRecords,
+  holdoutExperiment,
   summarizeCalibration,
   type CalibrationRecord,
   type ReliabilityBin,
@@ -103,6 +104,22 @@ for (const q of FORECAST_QUESTIONS) {
     out.push(`| ${iv} | ${s.n} | ${fmt(s.brier)} |`);
   out.push('', 'Blend reliability:', '', ...reliabilityTable(c.reliability), '');
 }
+
+// Recalibration experiment (Plans/6 §3.9): isotonic map fitted on the older half of the origins,
+// scored on the newer half. Informational; production forecasts are not recalibrated.
+out.push(
+  '## Recalibration experiment (fit: older half, holdout: newer half)',
+  '',
+  '| Question | n fit | n holdout | Blend Brier | Recalibrated Brier | Base rate (fit) Brier |',
+  '|---|---|---|---|---|---|',
+);
+for (const h of holdoutExperiment(records)) {
+  out.push(
+    `| ${h.question.toUpperCase()} | ${h.nFit} | ${h.nHoldout} | ${fmt(h.rawBrier)} | ` +
+      `${fmt(h.recalibratedBrier)} | ${fmt(h.baseBrier)} |`,
+  );
+}
+out.push('');
 console.log(out.join('\n'));
 
 if (db) {

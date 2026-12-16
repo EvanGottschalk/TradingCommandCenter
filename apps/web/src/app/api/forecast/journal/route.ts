@@ -4,9 +4,17 @@ import { FORECAST, FORECAST_JOURNAL, FORECAST_QUESTIONS } from '@tcc/config/fore
 import { ASSET_SYMBOL_PATTERN } from '@tcc/config/subjects';
 import { CANDLE_INTERVALS } from '@tcc/config/timeframes';
 import { addJournalEntry, deleteJournalEntry, listJournal, type JournalData } from '@tcc/data';
+import { createLogger } from '@tcc/node-utils/logger';
 import { getDb, getLocalUserId } from '@/server/db';
+import { withRoute } from '@/server/route';
 
 export const dynamic = 'force-dynamic';
+
+const log = createLogger('api:journal');
+
+export const GET = withRoute('forecast/journal', 'read', handleGet);
+export const POST = withRoute('forecast/journal', 'read', handlePost);
+export const DELETE = withRoute('forecast/journal', 'read', handleDelete);
 
 const prob = z.number().min(0).max(1);
 const level = z.number().positive().finite().nullable();
@@ -38,7 +46,7 @@ const fail = (status: number, error: string, code: string) =>
 const noDatabase = () => fail(503, API_ERRORS.databaseUnavailable, API_ERROR_CODES.database);
 
 /** Saved forecasts, newest first. */
-export async function GET() {
+async function handleGet() {
   const handle = getDb();
   if (!handle) return noDatabase();
   try {
@@ -47,13 +55,13 @@ export async function GET() {
       entries: await listJournal(handle.db, userId, FORECAST_JOURNAL.maxEntries),
     });
   } catch (err) {
-    console.error('[api/forecast/journal] GET failed', err);
+    log.error('GET failed', err);
     return noDatabase();
   }
 }
 
 /** Save a forecast as it was shown; the worker resolves it later. */
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const body = SaveBody.safeParse(await request.json().catch(() => null));
   if (!body.success) return fail(400, API_ERRORS.invalidRequest, API_ERROR_CODES.invalid);
   const handle = getDb();
@@ -68,12 +76,12 @@ export async function POST(request: Request) {
     });
     return Response.json({ entry }, { status: 201 });
   } catch (err) {
-    console.error('[api/forecast/journal] POST failed', err);
+    log.error('POST failed', err);
     return noDatabase();
   }
 }
 
-export async function DELETE(request: Request) {
+async function handleDelete(request: Request) {
   const id = z.uuid().safeParse(new URL(request.url).searchParams.get('id'));
   if (!id.success) return fail(400, API_ERRORS.invalidRequest, API_ERROR_CODES.invalid);
   const handle = getDb();
@@ -85,7 +93,7 @@ export async function DELETE(request: Request) {
       ? Response.json({ ok: true })
       : fail(404, API_ERRORS.notFound, API_ERROR_CODES.notFound);
   } catch (err) {
-    console.error('[api/forecast/journal] DELETE failed', err);
+    log.error('DELETE failed', err);
     return noDatabase();
   }
 }

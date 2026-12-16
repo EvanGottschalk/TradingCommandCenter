@@ -9,7 +9,7 @@ import type { DockviewApi, SerializedDockview } from 'dockview-react';
 import { create } from 'zustand';
 import type { WorkspaceSectionId } from '@tcc/config/navigation';
 import { LAYOUT_HISTORY, PERSISTENCE } from '@tcc/config/ui_config';
-import { BUILT_IN_WORKSPACES } from '@tcc/config/workspaces';
+import { BUILT_IN_WORKSPACES, type BuiltInWorkspace } from '@tcc/config/workspaces';
 import { applyRecipe, newId } from './dock';
 import { layoutSignature } from './layout';
 import { rebuildChannels, setParamsChangedListener } from './link-bus';
@@ -33,6 +33,8 @@ interface WorkspaceState {
   switchToIndex: (index: number) => void;
   saveCurrent: () => void;
   saveAsNew: (name: string) => void;
+  /** Build a recipe into a new (ordinary, deletable) workspace and switch to it. */
+  createFromRecipe: (recipe: BuiltInWorkspace) => void;
   resetToSaved: () => void;
   resetToFactory: () => void;
   rename: (id: string, name: string) => void;
@@ -268,6 +270,28 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       persist([...workspaces, record]);
       set({ currentId: record.id, modified: false });
       usePrefsStore.getState().setCurrentWorkspace(section, record.id);
+    },
+
+    createFromRecipe: (recipe) => {
+      const { api, section } = get();
+      if (!api || !section) return;
+      trackLiveLater.flush(); // keep the current workspace's unsaved changes
+      suppress = true;
+      applyRecipe(api, recipe);
+      const record: WorkspaceRecord = {
+        id: newId(),
+        section,
+        name: recipe.name,
+        sortOrder: get().workspaces.length,
+        builtInKey: null,
+        hidden: false,
+        savedLayout: api.toJSON(),
+        savedAt: new Date().toISOString(),
+      };
+      persist([...get().workspaces, record]);
+      set({ currentId: record.id, modified: false });
+      usePrefsStore.getState().setCurrentWorkspace(section, record.id);
+      finishLoad(api);
     },
 
     resetToSaved: () => {

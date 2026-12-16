@@ -14,6 +14,13 @@ Ideas and features deliberately left out of the current plan (`Plans/1 - Initial
 
 ## Panel system
 - Per-panel option to link timeframe as well as subject.
+- Skeleton rows for tables while loading (Phase 8 kept loading messages; polls no longer flash on refresh).
+- A component test environment (jsdom) for the error boundary and palette UI; today only their pure logic is unit-tested.
+
+## Observability & performance
+- Move the rate limiter and memo cache to Redis if TCC is ever run as more than one server process.
+- Remote error reporting (e.g. Sentry) if TCC is hosted for other users.
+- Record perf runs to a file (`window.__tccPerf.samples`) and compare across builds automatically.
 - Desktop wrapper (Tauri/Electron) for exact Premiere Pro shortcut parity (Ctrl+W, Ctrl+N, …) and better multi-monitor support.
 
 ## Data
@@ -41,8 +48,7 @@ Ideas and features deliberately left out of the current plan (`Plans/1 - Initial
 - Retention / archive for `news_items` beyond 72h, to backtest the news component.
 
 ## Forecast Tool
-- Fix low-probability touch under-forecasting in Q3/Q4 (first calibration: forecasts of 10–20% touched 36–49% of the time): a higher analog weight for touch questions, fatter tails, or isotonic recalibration from the report.
-- Run simulations in a worker thread (or the worker) if forecast load grows; today they run in the web route in under 1s.
+- Fix low-probability touch under-forecasting in Q3/Q4 (first calibration: forecasts of 10–20% touched 36–49% of the time). Isotonic recalibration was tried in Phase 8 and made every question worse on a time holdout (too little data; Plan 6 §8.4). Next to try: a higher analog weight for touch questions or fatter tails, judged with the same holdout experiment (printed in every calibration report). Q3 on the newer half is slightly worse than its base rate.- Run simulations in a worker thread (or the worker) if forecast load grows; today they run in the web route in under 1s.
 - *Pick* snapping to nearby S/R, VWAP and pivot levels.
 - Journal Brier per question and per asset; forecast alerts (notify when a level is touched or a probability crosses a threshold).
 - Test equities live (sessions, gaps) once Alpaca keys are added.

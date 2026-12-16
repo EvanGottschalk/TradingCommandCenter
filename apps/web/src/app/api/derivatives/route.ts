@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { createLogger } from '@tcc/node-utils/logger';
+import { withRoute } from '@/server/route';
 import { API_ERROR_CODES, API_ERRORS } from '@tcc/config/api_routes';
 import { OKX } from '@tcc/config/data_providers';
 import { CANDLE_INTERVALS } from '@tcc/config/timeframes';
@@ -7,6 +9,10 @@ import { OkxDerivatives } from '@tcc/data';
 import { getMarket } from '@/server/market';
 
 export const dynamic = 'force-dynamic';
+
+const log = createLogger('api:derivatives');
+
+export const GET = withRoute('derivatives', 'read', handleGet);
 
 const Query = z.object({
   symbol: z.string().trim().toUpperCase().regex(ASSET_SYMBOL_PATTERN),
@@ -25,7 +31,7 @@ const error = (status: number, error: string, code: string) =>
   Response.json({ error, code }, { status });
 
 /** Funding, open interest, basis and recent liquidations for a crypto asset's USDT perpetual. */
-export async function GET(request: Request) {
+async function handleGet(request: Request) {
   const q = Query.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!q.success) return error(400, API_ERRORS.invalidRequest, API_ERROR_CODES.invalid);
   const { symbol, interval } = q.data;
@@ -61,7 +67,7 @@ export async function GET(request: Request) {
     cache().set(key, { at: Date.now(), body });
     return Response.json(body);
   } catch (err) {
-    console.error('[api/derivatives] failed', err);
+    log.error('failed', err);
     return error(502, API_ERRORS.providerFailed, API_ERROR_CODES.provider);
   }
 }

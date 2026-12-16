@@ -1,6 +1,6 @@
 # App Software Architecture
 
-**Last updated:** 2026-12-09 (end of Phase 0)
+**Last updated:** 2026-12-16 (Phase 8: polish and hardening)
 **Source plan:** `Plans/1 - Initial Development Plan.md`
 
 This document is the technical map of the TradingCommandCenter (TCC) codebase. Planned-but-not-built parts are marked *(planned, Phase N)*.
@@ -38,7 +38,7 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 |---|---|---|
 | `config/` | `@tcc/config` | **Every literal value** (project rule #1). Imported as `@tcc/config/<file>` (e.g. `@tcc/config/scoring`). `EXAMPLE - *.ts` files are reference examples from another project and are excluded from type-checking/lint. |
 | `packages/core/` | `@tcc/core` | Pure math and shared types: indicators, scores, risk and forecasting. No I/O, so it runs in the worker, the browser and backtests. |
-| `packages/node-utils/` | `@tcc/node-utils` | Node-only helpers for apps and scripts: `findFreePort` (port-conflict fallback). Never imported by browser code. |
+| `packages/node-utils/` | `@tcc/node-utils` | Node-only helpers for apps and scripts: `findFreePort` (port-conflict fallback) and, as its own entry point `@tcc/node-utils/logger`, the leveled server logger (Phase 8). Never imported by browser code. |
 | `packages/data/` | `@tcc/data` | Database schema (Drizzle), DB client, migrations, repositories, and market data (`src/market`: provider adapters, symbol directory, candle cache, Redis key names). News storage and feed fetchers are in `src/news` (Phase 6); the forecast engine and journal store in `src/forecast` (Phase 7). |
 | `apps/web/` | `@tcc/web` | Next.js 16 app (App Router, React 19, Tailwind CSS 4). |
 | `apps/worker/` | `@tcc/worker` | Background worker: health API + live market data service (Phase 2). |
@@ -55,7 +55,7 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 | Language | TypeScript **6.0** (`~6.0.3`) | TS 7 (native compiler) exists, but typescript-eslint and eslint-config-next only support `<6.1`. Revisit when they catch up. |
 | Shared TS settings | `tsconfig.base.json` | Strict, `noUncheckedIndexedAccess`, `moduleResolution: Bundler`, `moduleDetection: force`. Each package extends it. |
 | Running TS directly | `tsx` | Worker (`tsx watch`), web launcher script, drizzle-kit config. |
-| Tests | Vitest 5 (`vitest.config.ts` at root) | Picks up `packages/*/src/**/*.test.ts`, `apps/worker/src/**/*.test.ts`, `config/**/*.test.ts`. |
+| Tests | Vitest 5 (`vitest.config.ts` at root) | Picks up `packages/*/src/**/*.test.ts`, `apps/worker/src/**/*.test.ts`, `apps/web/src/lib/**/*.test.ts`, `apps/web/src/server/**/*.test.ts`, `config/**/*.test.ts`. Node environment (no DOM): browser and server logic that needs tests lives in framework-free `*-core.ts` files. |
 | Lint | ESLint 9 flat config (`eslint.config.mjs`) | `@eslint/js` + typescript-eslint everywhere; Next.js rules scoped to `apps/web`. ESLint 10 exists but eslint-config-next's plugins were not yet verified against it. |
 | Format | Prettier (`.prettierrc.json`) | Single quotes, trailing commas, width 100. |
 
@@ -73,6 +73,7 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 | `npm run check` | typecheck + lint + test |
 | `npm run infra:up` / `infra:down` / `infra:logs` | Docker Compose (Postgres/Timescale + Redis) |
 | `npm run db:generate` / `db:migrate` / `db:studio` | Drizzle Kit (runs in `packages/data`) |
+| `npm run perf:probe [webPort workerPort]` | Times the main API routes and prints web / worker memory (Phase 8) |
 
 ## 4. Configuration and environment
 
@@ -89,7 +90,9 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 | `assets.ts` | Asset classes, the 23 built-in groups (with each group's `memberClass`), `GROUP_LIMITS` |
 | `timeframes.ts` | Scalp / Intraday / Swing definitions and candle intervals |
 | `scoring.ts` | 0–100 score scale and bands; components and weights per timeframe; normalization, feature, confidence, group and market parameters; `SCORE_SERVICE` cadence + Redis keys; `VALIDATION` |
-| `external_links.ts`, `ui_config.ts` | Placeholders |
+| `observability.ts` | Log levels and format (`LOGGING`), inbound `RATE_LIMITS`, `TTL_CACHE`, `OUTBOUND` per-host cap, browser `POLLING`, `PERF_OVERLAY`, `PERF_TARGETS` (Phase 8) |
+| `ui_config.ts`, `ui_text.ts` | UI sizes, cadences and copy for every panel (grown with each phase) |
+| Others | `api_routes.ts`, `data_providers.ts`, `forecast.ts`, `indicators.ts`, `link_colors.ts`, `llm_prompts.ts`, `navigation.ts`, `news.ts`, `panels.ts`, `reactive.ts`, `risk.ts`, `shortcuts.ts`, `subjects.ts`, `workspaces.ts`, `external_links.ts` (each file's header says what it holds) |
 
 - **Secrets / environment-specific values** → a single root **`.env`** (template: `.env.example`). It is loaded by:
   - the worker: `apps/worker/src/env.ts` (dotenv + zod validation);
@@ -100,7 +103,8 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 
 ## 5. Web app (`apps/web`)
 
-- Next.js 16 App Router under `src/app`, with Turbopack. `transpilePackages: ['@tcc/config', '@tcc/core', '@tcc/data']` because workspace packages ship TypeScript source.
+- Next.js 16 App Router under `src/app`, with Turbopack. `transpilePackages: ['@tcc/config', '@tcc/core', '@tcc/data', '@tcc/node-utils']` because workspace packages ship TypeScript source.
+- **Every API route** except `/api/health` and `/api/stream` is wrapped by `withRoute(name, 'compute' | 'read', handler)` (`src/server/route.ts`): per-client rate limit (429 + `Retry-After`, code `rateLimited`), request timing at `debug` (slow ones at `warn`) and unexpected throws → `500 { code: 'internal', requestId }`. Memoized routes use `src/server/ttl-cache.ts` (per-entry TTL, LRU cap). See `Features/8 - Observability & Performance.md`.
 - **Env loading:** `scripts/next.ts` (the `dev`/`start` launcher) loads the monorepo-root `.env` before spawning Next, so API routes see `DATABASE_URL` etc. (Next resets `process.env` to its own startup snapshot, so loading only in `next.config.ts` is not enough at runtime.)
 - **Theme plumbing:** `src/lib/theme-vars.ts` converts `config/theme.ts` (plus panel sizes from `ui_config.ts`) into CSS custom properties (`--tcc-color-*`, `--tcc-font-*`, `--tcc-dock-*`), emitted as a `:root {}` `<style>` in `layout.tsx` so popped-out panel windows get them too. Components use `themeColor()` / `themeFont()`; `globals.css` only references the variables (including the dockview `--dv-*` overrides). No colors are hardcoded.
 - **Server DB access:** `src/server/db.ts` keeps one postgres.js pool per process (on `globalThis`, survives hot reload) and the single local user's id. Returns null when `DATABASE_URL` is unset → API answers 503 → the client falls back to localStorage.
@@ -121,7 +125,7 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 | `/api/derivatives` | `src/app/api/derivatives/route.ts` | OKX funding / OI / basis / liquidations for a crypto asset (`?symbol=&interval=`), cached 30s |
 | `/api/risk` | `src/app/api/risk/route.ts` | One asset's risk report (`?symbol=&timeframe=`): GARCH volatility, expected move, VaR/CVaR, benchmarks, performance; memoized 60s (`src/server/ttl-cache.ts`) |
 | `/api/correlation` | `src/app/api/correlation/route.ts` | Correlation matrix + rolling average for a group (`?group=`) or the market basket (`?timeframe=&window=`); memoized 60s |
-| `/api/health` | `src/app/api/health/route.ts` | `{ service, status, time }` |
+| `/api/health` | `src/app/api/health/route.ts` | `{ service, status, time, memory: { rssMb, heapUsedMb } }` |
 | `/robots.txt`, `/sitemap.xml`, `/manifest.webmanifest` | `robots.ts`, `sitemap.ts`, `manifest.ts` | From `site_metadata.ts`. Robots disallow everything while TCC is private. |
 | 404 / error / loading | `not-found.tsx`, `error.tsx`, `loading.tsx` | Copy from `site_metadata.ts` |
 
@@ -133,9 +137,12 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 - **Risk toolkit (Phase 5):** `src/lib/risk/api.ts` (polls `/api/risk` and `/api/correlation` every 60s while visible), `RiskSizerBody.tsx` (sizing runs in the browser), `CorrelationMatrixBody.tsx`. Design: `Features/5 - Risk Toolkit.md`.
 - **Forecast Tool (Phase 7):** `/api/forecast`, `/api/forecast/journal`, `/api/forecast/calibration`; `src/lib/forecast/api.ts` (`useForecast`, `useCalibration`, `useJournal`) and `links.ts` (a zustand store where Forecast panels publish levels and stops for linked charts and sizers, and receive *Pick* clicks); `components/forecast/charts.tsx`; `ForecastBody.tsx`, `ForecastJournalBody.tsx`. Design: `Features/7 - Forecast Tool.md`.
 
+- **Polish & hardening (Phase 8):** `src/lib/poll.ts` + `poll-core.ts` (one shared, visibility-aware, backing-off poll per URL for forecast, risk, correlation, derivatives, calendar and journal), shared candle feeds in `lib/market/candle-feed.ts`, `components/panels/PanelErrorBoundary.tsx`, `components/shell/ConnectionBanner.tsx` and `PerfOverlay.tsx` (`lib/perf.ts`), the reworked `CommandPalette.tsx` (`lib/palette/rank.ts`), and `src/server/route.ts`, `rate-limit-core.ts`, `ttl-cache-core.ts`. Design: `Features/8 - Observability & Performance.md`.
+
 ## 6. Worker (`apps/worker`)
 
-- `src/index.ts`: a `node:http` server with `GET /health`. It returns `{ service, status, time, dependencies: { database, redis }, feeds: { <venue>: connected } }`, with HTTP 503 if any dependency is down. Starts the live market service when `REDIS_URL` is set.
+- `src/index.ts`: a `node:http` server with `GET /health`. It returns `{ service, status, time, dependencies: { database, redis }, feeds: { <venue>: connected }, memory: { rssMb, heapUsedMb } }`, with HTTP 503 if any dependency is down. Starts the live market service when `REDIS_URL` is set.
+- **Logging:** services log through `createLogger(scope)` from `@tcc/node-utils/logger` (`LOG_LEVEL`, default `info`; JSON lines when `NODE_ENV=production`). CLI scripts print plain text.
 - `src/health.ts`: dependency checks with timeouts. A check reports `not_configured` (instead of failing) when its URL is missing. `summarizeHealth()` gives `ok` / `degraded` / `down`.
 - `src/env.ts`: loads and validates env (incl. optional `ALPACA_API_KEY` / `ALPACA_API_SECRET`).
 - `src/market/` (Phase 2): `LiveMarketService` streams the symbols browsers watch (Redis `tcc:md:want:*` keys) from Coinbase/Alpaca WebSockets, publishes 250ms trade batches to `tcc:md:trades:<SYM>`, and saves closed 1m bars. See `Features/2 - Market Data & Price Chart.md`.

@@ -112,7 +112,7 @@ Shortcuts follow **Premiere Pro defaults** wherever a browser allows it. On Mac,
 | `=` / `-` / `\` | Price Chart zoom in / out / fit (Timeline zoom) |
 | Ctrl+Z / Ctrl+Shift+Z | Undo / redo layout and panel-setting changes |
 | Ctrl+Alt+K | Keyboard Shortcuts editor |
-| Ctrl+K | Command palette: jump to asset, open panel, switch workspace (TCC-specific) |
+| Ctrl+K | Command palette: jump to any asset or group, open panel, run an action, switch workspace; ranked results, recent items (TCC-specific; reworked in Phase 8, see `Features/8 - Observability & Performance.md`) |
 
 Rules:
 - Shortcuts don't fire while typing in a text field.
@@ -209,7 +209,8 @@ Each panel's dockview params are the source of truth for its subject. A Zustand 
 
 | Path (`apps/web/src/…`) | Role |
 |---|---|
-| `components/shell/` | `AppShell` (global shortcuts, modals, toast), `LeftRail`, `CommandPalette`, `ShortcutEditor`, `SettingsView` |
+| `components/shell/` | `AppShell` (global shortcuts, modals, toast), `LeftRail`, `CommandPalette`, `ShortcutEditor`, `SettingsView`, `PerfOverlay`, `ConnectionBanner` (Phase 8) |
+| `components/panels/PanelErrorBoundary.tsx` | Wraps every panel body; a crash shows *Reload panel* in that panel only (Phase 8) |
 | `components/workspace/` | `SectionWorkspace` (init + desktop/mobile switch), `DockArea` (dockview host), `TopBar` (Workspace + Window menus), `WorkspaceDialogs`, `MobileWorkspace` |
 | `components/panels/` | `PanelFrame` (header + body), `PanelHeader`, `PanelTab`, `SubjectPicker`, `registry.tsx` (`PANEL_BODIES` → add real bodies here), `PlaceholderBody` |
 | `lib/workspace/` | `store.ts` (workspaces, modified, undo), `dock.ts` (dockview helpers), `link-bus.ts`, `layout.ts`, `subject.ts`, `storage.ts`, `prefs.ts` |

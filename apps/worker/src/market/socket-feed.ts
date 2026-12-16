@@ -1,6 +1,9 @@
 // Base for a provider WebSocket that streams trades for a changing set of symbols.
 // Handles connect, resubscribe-on-reconnect, exponential backoff and idle detection.
 import { MARKET_DATA } from '@tcc/config/data_providers';
+import { createLogger } from '@tcc/node-utils/logger';
+
+const log = createLogger('feed');
 
 export interface FeedTrade {
   /** Provider symbol, e.g. "BTC-USD" or "AAPL". */
@@ -92,7 +95,7 @@ export abstract class SocketFeed {
       try {
         this.handleMessage(String(m.data));
       } catch (err) {
-        console.warn(`[${this.venue}] bad message`, err);
+        log.warn('bad message', err, { venue: this.venue });
       }
     };
     ws.onerror = () => {
@@ -111,7 +114,7 @@ export abstract class SocketFeed {
     if (this.stopped || this.wanted.size === 0 || this.reconnectTimer) return;
     const delay = this.backoffMs;
     this.backoffMs = Math.min(this.backoffMs * 2, MARKET_DATA.reconnectMaxMs);
-    console.log(`[${this.venue}] feed disconnected; reconnecting in ${delay}ms`);
+    log.info(`disconnected; reconnecting in ${delay}ms`, { venue: this.venue });
     this.reconnectTimer = setTimeout(() => this.connect(), delay);
   }
 
@@ -119,7 +122,7 @@ export abstract class SocketFeed {
   private touch(): void {
     this.clearIdle();
     this.idleTimer = setTimeout(() => {
-      console.log(`[${this.venue}] feed idle; reconnecting`);
+      log.info('idle; reconnecting', { venue: this.venue });
       this.ws?.close();
     }, MARKET_DATA.socketIdleTimeoutMs);
   }

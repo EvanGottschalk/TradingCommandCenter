@@ -6,6 +6,7 @@ import type { TradeBatch } from '@tcc/core';
 import { create } from 'zustand';
 import { API_ROUTES, STREAM_EVENTS } from '@tcc/config/api_routes';
 import { MARKET_DATA } from '@tcc/config/data_providers';
+import { perfCount } from '../perf';
 
 type BatchListener = (batch: TradeBatch) => void;
 
@@ -75,9 +76,13 @@ function reopen() {
   });
   es.addEventListener(STREAM_EVENTS.trades, (e) => {
     const batch = JSON.parse((e as MessageEvent<string>).data) as TradeBatch;
+    perfCount('sse');
     listeners.get(batch.symbol)?.forEach((fn) => fn(batch));
   });
 }
+
+/** Symbols with at least one live subscriber (perf overlay). */
+export const liveSymbolCount = () => listeners.size;
 
 /** Receive live trade batches for `symbol`; returns the unsubscribe function. */
 export function subscribeTrades(symbol: string, fn: BatchListener): () => void {

@@ -2,6 +2,9 @@
 import { ALPACA, MARKET_DATA, SYMBOL_RESOLUTION_ORDER } from '@tcc/config/data_providers';
 import { DEFAULT_GROUPS } from '@tcc/config/assets';
 import type { MarketDataProvider, SymbolInfo } from './types';
+import { createLogger } from '@tcc/node-utils/logger';
+
+const log = createLogger('market');
 
 /** Built-in group members → the provider class they belong to. */
 const HOME_CLASS = new Map<string, string>(
@@ -59,8 +62,7 @@ export class MarketDirectory {
       const results = await Promise.allSettled(usable.map((p) => p.listSymbols()));
       const list = results.flatMap((r) => (r.status === 'fulfilled' ? r.value : []));
       results.forEach((r, i) => {
-        if (r.status === 'rejected')
-          console.warn(`[market] ${usable[i]!.venue} symbols failed`, r.reason);
+        if (r.status === 'rejected') log.warn(`${usable[i]!.venue} symbols failed`, r.reason);
       });
       // Only cache a complete answer, so a transient failure is retried on the next call.
       if (results.every((r) => r.status === 'fulfilled')) this.cache = { at: Date.now(), list };

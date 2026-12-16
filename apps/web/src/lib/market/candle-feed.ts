@@ -17,22 +17,42 @@ export interface CandleFeedHandlers {
   onError: (error: HistoryError) => void;
 }
 
-/** Load history, then apply live trades to it. Returns a function that stops the feed. */
-export function openCandleFeed(
-  symbol: string,
-  interval: CandleInterval,
-  handlers: CandleFeedHandlers,
-): () => void {
-  let stopped = false;
-  let unsubscribe: (() => void) | null = null;
-  const intervalSec = INTERVAL_SECONDS[interval];
+// One shared feed per symbol|interval (Plans/6 §3.8): history is loaded once, each trade batch
+// is applied once, and every subscriber gets the same live `bars` array (read-only for them).
+// A feed lingers PRICE_CHART.feedLingerMs after its last subscriber so workspace switches reuse it.
+interface SharedFeed {
+  subs: Set<CandleFeedHandlers>;
+  history: CandleHistory | null;
+  bars: Candle[];
+  unsubscribeTrades: (() => void) | null;
+  lingerTimer: ReturnType<typeof setTimeout> | null;
+}
 
+const feeds = new Map<string, SharedFeed>();
+
+function closeFeed(key: string, feed: SharedFeed): void {
+  feed.unsubscribeTrades?.();
+  if (feeds.get(key) === feed) feeds.delete(key);
+}
+
+function startFeed(key: string, symbol: string, interval: CandleInterval): SharedFeed {
+  const feed: SharedFeed = {
+    subs: new Set(),
+    history: null,
+    bars: [],
+    unsubscribeTrades: null,
+    lingerTimer: null,
+  };
+  feeds.set(key, feed);
+  const intervalSec = INTERVAL_SECONDS[interval];
   fetchCandles(symbol, interval)
     .then((history) => {
-      if (stopped) return;
-      const bars = [...history.candles];
-      handlers.onHistory(history, bars);
-      unsubscribe = subscribeTrades(symbol, (batch) => {
+      if (feeds.get(key) !== feed) return;
+      feed.history = history;
+      feed.bars = [...history.candles];
+      for (const h of feed.subs) h.onHistory(history, feed.bars);
+      feed.unsubscribeTrades = subscribeTrades(symbol, (batch) => {
+        const bars = feed.bars;
         const r = applyTradeBatch(bars[bars.length - 1], batch, intervalSec);
         if (!r) return;
         if (r.isNew) {
@@ -41,19 +61,48 @@ export function openCandleFeed(
         } else {
           bars[bars.length - 1] = r.bar;
         }
-        handlers.onBar?.(r.bar, r.isNew, bars);
+        for (const h of feed.subs) h.onBar?.(r.bar, r.isNew, bars);
       });
     })
     .catch((err: unknown) => {
-      if (!stopped)
-        handlers.onError(err instanceof HistoryError ? err : new HistoryError('network'));
+      if (feeds.get(key) !== feed) return;
+      const error = err instanceof HistoryError ? err : new HistoryError('network');
+      const subs = [...feed.subs];
+      closeFeed(key, feed); // a retry starts a fresh load
+      for (const h of subs) h.onError(error);
     });
+  return feed;
+}
 
+/** Load history, then apply live trades to it. Returns a function that stops the feed. */
+export function openCandleFeed(
+  symbol: string,
+  interval: CandleInterval,
+  handlers: CandleFeedHandlers,
+): () => void {
+  const key = `${symbol}|${interval}`;
+  const feed = feeds.get(key) ?? startFeed(key, symbol, interval);
+  if (feed.lingerTimer) {
+    clearTimeout(feed.lingerTimer);
+    feed.lingerTimer = null;
+  }
+  feed.subs.add(handlers);
+  if (feed.history) handlers.onHistory(feed.history, feed.bars);
+
+  let stopped = false;
   return () => {
+    if (stopped) return;
     stopped = true;
-    unsubscribe?.();
+    feed.subs.delete(handlers);
+    if (feed.subs.size > 0 || feeds.get(key) !== feed) return;
+    feed.lingerTimer = setTimeout(() => {
+      if (feed.subs.size === 0) closeFeed(key, feed);
+    }, PRICE_CHART.feedLingerMs);
   };
 }
+
+/** Open shared candle feeds (perf overlay / tests). */
+export const candleFeedCount = () => feeds.size;
 
 export type CandleFeedState =
   | { key: string; status: 'ready'; history: CandleHistory; bars: Candle[]; revision: number }

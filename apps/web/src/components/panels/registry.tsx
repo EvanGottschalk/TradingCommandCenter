@@ -21,6 +21,7 @@ import { RiskSizerBody } from './bodies/RiskSizerBody';
 import { ScorecardBody } from './bodies/ScorecardBody';
 import { ScreenerBody } from './bodies/ScreenerBody';
 import { TechnicalSentimentBody } from './bodies/TechnicalSentimentBody';
+import { PanelErrorBoundary } from './PanelErrorBoundary';
 import { PlaceholderBody } from './PlaceholderBody';
 
 export interface PanelBodyProps {
@@ -47,8 +48,13 @@ export const PANEL_BODIES: Partial<Record<PanelTypeId, ComponentType<PanelBodyPr
   forecastJournal: ForecastJournalBody,
 };
 
-/** Renders the body registered for the panel's type (or the placeholder). */
+/** Renders the body registered for the panel's type (or the placeholder), isolated so a crash
+ *  stays inside this panel. */
 export function PanelBody(props: PanelBodyProps) {
   const Registered = PANEL_BODIES[props.params.type];
-  return Registered ? <Registered {...props} /> : <PlaceholderBody {...props} />;
+  return (
+    <PanelErrorBoundary name={props.params.type}>
+      {Registered ? <Registered {...props} /> : <PlaceholderBody {...props} />}
+    </PanelErrorBoundary>
+  );
 }

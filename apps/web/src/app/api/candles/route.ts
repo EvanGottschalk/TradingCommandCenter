@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { createLogger } from '@tcc/node-utils/logger';
+import { withRoute } from '@/server/route';
 import { API_ERROR_CODES, API_ERRORS } from '@tcc/config/api_routes';
 import { MARKET_DATA } from '@tcc/config/data_providers';
 import { CANDLE_INTERVALS } from '@tcc/config/timeframes';
@@ -8,6 +10,10 @@ import { getDb } from '@/server/db';
 import { getMarket } from '@/server/market';
 
 export const dynamic = 'force-dynamic';
+
+const log = createLogger('api:candles');
+
+export const GET = withRoute('candles', 'read', handleGet);
 
 const Query = z.object({
   symbol: z.string().trim().toUpperCase().regex(ASSET_SYMBOL_PATTERN),
@@ -26,7 +32,7 @@ const providerFailed = () =>
     { status: 502 },
   );
 
-export async function GET(request: Request) {
+async function handleGet(request: Request) {
   const q = Query.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!q.success) {
     return Response.json(
@@ -39,7 +45,7 @@ export async function GET(request: Request) {
   try {
     info = await market.resolve(q.data.symbol);
   } catch (err) {
-    console.error('[api/candles] symbol lookup failed', err);
+    log.error('symbol lookup failed', err);
     return providerFailed();
   }
   if (!info) {
@@ -72,7 +78,7 @@ export async function GET(request: Request) {
       stale: result.stale,
     });
   } catch (err) {
-    console.error('[api/candles] history failed', err);
+    log.error('history failed', err);
     return providerFailed();
   }
 }

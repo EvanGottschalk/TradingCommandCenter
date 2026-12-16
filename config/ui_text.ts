@@ -573,6 +573,19 @@ export const COMMAND_PALETTE_TEXT = {
   sectionWorkspaces: 'Switch workspace',
   noResults: 'No matches',
   sendAsset: 'Show',
+  sectionActions: 'Actions',
+  perfToggle: 'Toggle performance overlay',
+  perfStress: 'Open perf stress workspace (16 panels)',
+  sectionRecent: 'Recent',
+  actionSettings: 'Open settings',
+  actionShortcuts: 'Keyboard shortcuts',
+  actionReset: 'Reset workspace to saved layout',
+  actionMaximize: 'Maximize / restore active panel',
+  actionFullScreen: 'Toggle full screen',
+  actionUndo: 'Undo layout change',
+  actionRedo: 'Redo layout change',
+  actionForecast: (symbol: string) => `Forecast ${symbol}`,
+  searching: 'Searching assets…',
 } as const;
 
 export const SHORTCUT_EDITOR_TEXT = {
@@ -917,4 +930,38 @@ export const JOURNAL_TEXT = {
   delete: 'Delete',
   confirmDelete: 'Click again to delete',
   reopenTitle: 'Open this forecast in a Forecast panel',
+} as const;
+
+/** Shared fetch states (Plans/6 §3.6). */
+export const FETCH_STATE_TEXT = {
+  retry: 'Retry',
+  network: 'Could not reach the TCC server.',
+  rateLimited: 'Too many requests; retrying shortly.',
+  stale: 'Showing the last good data; retrying…',
+  offline: 'Connection lost. Data is paused and will refresh when the server is reachable.',
+} as const;
+
+export const PANEL_ERROR_TEXT = {
+  title: 'This panel hit an error',
+  body: 'The rest of the workspace is unaffected.',
+  reload: 'Reload panel',
+} as const;
+
+export const PERF_TEXT = {
+  title: 'Performance',
+  close: 'Close',
+  fps: 'FPS (median)',
+  p95Frame: 'Frame p95',
+  longTasks: 'Long tasks / min',
+  heap: 'JS heap',
+  panels: 'Panels (visible / open)',
+  liveSymbols: 'Live symbols',
+  candleFeeds: 'Candle feeds',
+  requests: 'Requests / min',
+  sse: 'Live batches / s',
+  topRoutes: 'Top routes (last minute)',
+  ms: (v: number) => `${v.toFixed(1)} ms`,
+  mb: (v: number) => `${v} MB`,
+  waiting: 'Sampling…',
+  unsupported: 'n/a',
 } as const;

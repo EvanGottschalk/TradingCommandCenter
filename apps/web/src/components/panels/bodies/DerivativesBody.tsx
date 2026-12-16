@@ -15,7 +15,7 @@ import { formatPrice, formatVolume } from '@/lib/market/format';
 import { themeColor, themeFont } from '@/lib/theme-vars';
 import { useElementSize } from '@/lib/use-element-size';
 import { useNow } from '@/lib/use-now';
-import { LineChart, Message, SectionTitle } from '../../scores/parts';
+import { LineChart, Message, SectionTitle, StaleNote } from '../../scores/parts';
 import type { PanelBodyProps } from '../registry';
 
 const C = THEME.colors;
@@ -48,7 +48,7 @@ export function DerivativesBody({ params }: PanelBodyProps) {
   if (!state) body = <Message>{DERIVATIVES_TEXT.loading}</Message>;
   else if (state.status === 'error') {
     body = (
-      <Message>
+      <Message retry={state}>
         {state.code === API_ERROR_CODES.notCrypto || state.code === API_ERROR_CODES.unknownSymbol
           ? DERIVATIVES_TEXT.cryptoOnly
           : state.code === API_ERROR_CODES.noPerp
@@ -65,6 +65,7 @@ export function DerivativesBody({ params }: PanelBodyProps) {
       className="flex h-full flex-col overflow-y-auto px-3 pb-3 text-xs"
       style={{ fontFamily: themeFont('data') }}
     >
+      <StaleNote state={state} />
       {body}
     </div>
   );

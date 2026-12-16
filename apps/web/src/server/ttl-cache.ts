@@ -1,27 +1,15 @@
 import 'server-only';
 
-// Short-lived memo for expensive API results (risk reports, correlation matrices): concurrent
-// requests for the same key share one computation, and results are reused for `ttlMs`.
-// Kept on globalThis so dev hot reloads reuse it. Failed computations are not cached.
+// Short-lived memo for expensive API results (risk reports, correlation matrices, forecasts, the
+// calendar). Each entry keeps its own TTL; see ttl-cache-core.ts. Kept on globalThis so dev hot
+// reloads reuse it.
+import { TTL_CACHE } from '@tcc/config/observability';
+import { TtlCache } from './ttl-cache-core';
 
-interface Entry {
-  at: number;
-  value: Promise<unknown>;
-}
-
-const g = globalThis as unknown as { __tccTtlCache?: Map<string, Entry> };
-const store = () => (g.__tccTtlCache ??= new Map());
+// (v2: the pre-Phase 8 cache under `__tccTtlCache` was a plain Map; a hot reload must not reuse it.)
+const g = globalThis as unknown as { __tccTtlCacheV2?: TtlCache };
+const store = () => (g.__tccTtlCacheV2 ??= new TtlCache(TTL_CACHE.maxEntries));
 
 export function cached<T>(key: string, ttlMs: number, compute: () => Promise<T>): Promise<T> {
-  const map = store();
-  const now = Date.now();
-  const hit = map.get(key);
-  if (hit && now - hit.at < ttlMs) return hit.value as Promise<T>;
-  for (const [k, e] of map) if (now - e.at >= ttlMs) map.delete(k); // Drop expired entries
-  const value = compute().catch((err: unknown) => {
-    map.delete(key);
-    throw err;
-  });
-  map.set(key, { at: now, value });
-  return value;
+  return store().get(key, ttlMs, compute);
 }

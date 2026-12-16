@@ -2,12 +2,13 @@
 // The news feed for the whole window (stories, surges, source and LLM status). Every news panel
 // reads this one store; a single poll of /api/news runs while at least one visible panel needs it
 // (refcounted) and pauses while the browser tab is hidden. Same pattern as lib/scores/store.ts.
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { create } from 'zustand';
 import type { NewsFeed } from '@tcc/core';
 import type { CalendarEvent } from '@tcc/data';
 import { API_ROUTES, SCORES_STATUS, type ScoresStatus } from '@tcc/config/api_routes';
 import { NEWS_UI } from '@tcc/config/ui_config';
+import { noteNetwork, usePoll } from '../poll';
 
 interface NewsState {
   feed: NewsFeed | null;
@@ -32,7 +33,9 @@ async function poll(): Promise<void> {
       status: body.status,
       fetchedAt: Date.now(),
     }));
+    noteNetwork(false);
   } catch {
+    noteNetwork(true);
     useNewsStore.setState({ status: 'error', fetchedAt: Date.now() });
   } finally {
     inflight = false;
@@ -82,26 +85,12 @@ export type CalendarState =
   { status: 'loading' } | { status: 'error' } | { status: 'ready'; events: CalendarEvent[] };
 
 export function useCalendar(active: boolean): CalendarState {
-  const [state, setState] = useState<CalendarState>({ status: 'loading' });
-  useEffect(() => {
-    if (!active) return;
-    let stopped = false;
-    const load = async () => {
-      try {
-        const res = await fetch(API_ROUTES.calendar);
-        if (!res.ok) throw new Error(String(res.status));
-        const body = (await res.json()) as { events: CalendarEvent[] };
-        if (!stopped) setState({ status: 'ready', events: body.events });
-      } catch {
-        if (!stopped) setState((s) => (s.status === 'ready' ? s : { status: 'error' }));
-      }
-    };
-    void load();
-    const id = setInterval(() => void load(), NEWS_UI.calendarPollMs);
-    return () => {
-      stopped = true;
-      clearInterval(id);
-    };
-  }, [active]);
-  return state;
+  const state = usePoll<{ events: CalendarEvent[] }>(
+    API_ROUTES.calendar,
+    NEWS_UI.calendarPollMs,
+    active,
+  );
+  if (!state) return { status: 'loading' };
+  if (state.status === 'error') return { status: 'error' };
+  return { status: 'ready', events: state.data.events };
 }

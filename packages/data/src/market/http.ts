@@ -1,4 +1,5 @@
 import { MARKET_DATA } from '@tcc/config/data_providers';
+import { withHostSlot } from '../host-gate';
 import { ProviderError } from './types';
 
 // Requests to one venue are spaced at least MARKET_DATA.minRequestGapMs apart (a simple pacer
@@ -36,10 +37,12 @@ export async function getJson<T>(
     const last = attempt >= MARKET_DATA.retryAttempts;
     let res: Response;
     try {
-      res = await fetch(url, {
-        headers: { accept: 'application/json', ...headers },
-        signal: AbortSignal.timeout(MARKET_DATA.requestTimeoutMs),
-      });
+      res = await withHostSlot(url, () =>
+        fetch(url, {
+          headers: { accept: 'application/json', ...headers },
+          signal: AbortSignal.timeout(MARKET_DATA.requestTimeoutMs),
+        }),
+      );
     } catch (err) {
       if (!last) {
         await sleep(backoffMs(attempt, null));

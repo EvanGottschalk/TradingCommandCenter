@@ -6,6 +6,9 @@ import { Redis } from 'ioredis';
 import { MARKET_DATA } from '@tcc/config/data_providers';
 import { REDIS } from '@tcc/config/database';
 import { LIVE_KEYS, type SymbolInfo } from '@tcc/data';
+import { createLogger } from '@tcc/node-utils/logger';
+
+const log = createLogger('live-hub');
 
 type Listener = (message: string) => void;
 
@@ -21,7 +24,7 @@ class LiveHub {
     this.sub = new Redis(url, opts);
     this.cmd = new Redis(url, opts);
     for (const c of [this.sub, this.cmd]) {
-      c.on('error', (err) => console.warn('[live-hub] redis error:', err.message));
+      c.on('error', (err) => log.warn('redis error', err));
     }
     this.sub.on('message', (channel: string, message: string) => {
       this.listeners.get(channel)?.forEach((fn) => fn(message));

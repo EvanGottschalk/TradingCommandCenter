@@ -18,7 +18,7 @@ import { useElementSize } from '@/lib/use-element-size';
 import { setPanelSettings } from '@/lib/workspace/link-bus';
 import { useSendSubject } from '@/lib/workspace/send';
 import { useWorkspaceStore } from '@/lib/workspace/store';
-import { LineChart, Message, SectionTitle, Seg, UpdatedAgo } from '../../scores/parts';
+import { LineChart, Message, SectionTitle, Seg, StaleNote, UpdatedAgo } from '../../scores/parts';
 import type { PanelBodyProps } from '../registry';
 
 const C = THEME.colors;
@@ -63,7 +63,7 @@ export function CorrelationMatrixBody({ panelId, params }: PanelBodyProps) {
   if (!state) body = <Message>{CORRELATION_TEXT.loading}</Message>;
   else if (state.status === 'error') {
     body = (
-      <Message>
+      <Message retry={state}>
         {state.code === API_ERROR_CODES.groupNotFound
           ? CORRELATION_TEXT.groupNotFound
           : CORRELATION_TEXT.failed}
@@ -121,7 +121,10 @@ export function CorrelationMatrixBody({ panelId, params }: PanelBodyProps) {
           onChange={(o) => save({ order: o })}
         />
       </div>
-      <div className="min-h-0 flex-1 overflow-auto px-3 pb-3">{body}</div>
+      <div className="min-h-0 flex-1 overflow-auto px-3 pb-3">
+        <StaleNote state={state} />
+        {body}
+      </div>
     </div>
   );
 }

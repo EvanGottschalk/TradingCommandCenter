@@ -20,7 +20,7 @@ import { openPanel, panelParams } from '@/lib/workspace/dock';
 import { setPanelSettings, setPanelSubject } from '@/lib/workspace/link-bus';
 import { useWorkspaceStore } from '@/lib/workspace/store';
 import { ReliabilityChart } from '../../forecast/charts';
-import { Message, SectionTitle } from '../../scores/parts';
+import { Message, SectionTitle, StaleNote } from '../../scores/parts';
 import type { PanelBodyProps } from '../registry';
 
 const C = THEME.colors;
@@ -104,7 +104,11 @@ export function ForecastJournalBody({ params }: PanelBodyProps) {
   let body: React.ReactNode;
   if (!state) body = <Message>{J.loading}</Message>;
   else if (state.status === 'error')
-    body = <Message>{state.code === API_ERROR_CODES.database ? J.noDatabase : J.failed}</Message>;
+    body = (
+      <Message retry={state}>
+        {state.code === API_ERROR_CODES.database ? J.noDatabase : J.failed}
+      </Message>
+    );
   else if (!state.data.entries.length) body = <Message>{J.empty}</Message>;
   else {
     const entries = state.data.entries.slice(0, FORECAST_UI.journalRowsShown);
@@ -233,6 +237,7 @@ export function ForecastJournalBody({ params }: PanelBodyProps) {
       style={{ fontFamily: themeFont('data') }}
       onMouseLeave={() => setConfirm(null)}
     >
+      <StaleNote state={state} />
       {body}
     </div>
   );

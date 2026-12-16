@@ -17,6 +17,9 @@ import type { Db } from './client';
 import type { OkxDerivatives } from './derivatives/okx';
 import type { GroupRecord } from './groups';
 import { loadHistory, type MarketDirectory } from './market';
+import { createLogger } from '@tcc/node-utils/logger';
+
+const log = createLogger('scores');
 
 /** Run `fn` over `items` with at most `limit` in flight; results keep the input order. */
 export async function mapLimit<T, R>(
@@ -106,7 +109,7 @@ export class ScoreEngine {
           },
         };
       } catch (err) {
-        console.warn(`[scores] ${symbol} ${interval} failed`, err);
+        log.warn(`${symbol} ${interval} failed`, err);
         loaded = { ok: false, missing: { symbol, reason: 'error' } };
       }
       return loaded;
@@ -142,7 +145,7 @@ export class ScoreEngine {
         };
       }
     } catch (err) {
-      console.warn(`[scores] derivatives for ${symbol} failed`, err);
+      log.warn(`derivatives for ${symbol} failed`, err);
     }
     this.derivCache.set(key, { at: Date.now(), input });
     return input;

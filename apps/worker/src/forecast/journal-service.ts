@@ -2,6 +2,7 @@
 // outcome is read from candles after its creation (1m bars for short horizons, else the forecast
 // interval). Q1/Q3/Q4 close on the first decisive touch, Q2 at the horizon.
 import { headlineOutcome, resolveOutcome } from '@tcc/core';
+import { createLogger } from '@tcc/node-utils/logger';
 import { FORECAST_JOURNAL } from '@tcc/config/forecast';
 import { INTERVAL_SECONDS, type CandleInterval } from '@tcc/config/timeframes';
 import {
@@ -14,6 +15,7 @@ import {
 } from '@tcc/data';
 
 const MAX_BARS = 3000;
+const log = createLogger('forecast');
 
 export class ForecastJournalService {
   private timer: ReturnType<typeof setInterval> | null = null;
@@ -26,7 +28,7 @@ export class ForecastJournalService {
   start(): void {
     void this.run();
     this.timer = setInterval(() => void this.run(), FORECAST_JOURNAL.resolveEveryMs);
-    console.log('[forecast] journal resolver started');
+    log.info('journal resolver started');
   }
 
   stop(): void {
@@ -45,12 +47,12 @@ export class ForecastJournalService {
       const entries = await openJournalEntries(this.opts.db);
       for (const e of entries) {
         await this.resolve(e).catch((err: unknown) =>
-          console.warn(`[forecast] could not resolve journal entry ${e.id}`, err),
+          log.warn('could not resolve journal entry', err, { id: e.id }),
         );
       }
       this.lastRun = Date.now();
     } catch (err) {
-      console.warn('[forecast] journal resolution failed', err);
+      log.warn('journal resolution failed', err);
     } finally {
       this.running = false;
     }
@@ -80,6 +82,6 @@ export class ForecastJournalService {
     if (headline === null) return; // Still undecided
     await updateJournalOutcome(this.opts.db, e.id, { ...outcome, headline }, true);
     this.resolved++;
-    console.log(`[forecast] resolved ${e.symbol} ${e.question} → ${headline}`);
+    log.info(`resolved ${e.symbol} ${e.question} → ${headline}`);
   }
 }

@@ -1,6 +1,6 @@
 # 7 - Forecast Tool (level-touch probabilities, four blended models, calibration, journal)
 
-**Status:** Built in Phase 7 (2026-12-15). Design: `Plans/5 - Phase 7 Forecast Tool Design.md`.
+**Status:** Built in Phase 7 (2026-12-15). Design: `Plans/5 - Phase 7 Forecast Tool Design.md`. Phase 8 (2026-12-16): polling moved to the shared poll hub (`refreshPoll` after journal saves and deletes); the calibration report now ends with a fit/holdout **recalibration experiment** (isotonic map; it did not help, so production forecasts are not recalibrated; see `Plans/6` §8.4).
 
 ---
 

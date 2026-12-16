@@ -1,9 +1,15 @@
+import { createLogger } from '@tcc/node-utils/logger';
 import { API_ERRORS } from '@tcc/config/api_routes';
+import { withRoute } from '@/server/route';
 import { getMarket } from '@/server/market';
 
 export const dynamic = 'force-dynamic';
 
-export async function GET(request: Request) {
+const log = createLogger('api:assets');
+
+export const GET = withRoute('assets/search', 'read', handleGet);
+
+async function handleGet(request: Request) {
   const q = new URL(request.url).searchParams.get('q') ?? '';
   const market = getMarket();
   try {
@@ -18,7 +24,7 @@ export async function GET(request: Request) {
       equitiesUnavailable: market.equitiesUnavailable(),
     });
   } catch (err) {
-    console.error('[api/assets/search] failed', err);
+    log.error('search failed', err);
     return Response.json({ error: API_ERRORS.providerFailed }, { status: 502 });
   }
 }

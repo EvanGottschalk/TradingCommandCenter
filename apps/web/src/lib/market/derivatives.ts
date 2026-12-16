@@ -1,7 +1,8 @@
 'use client';
-// Derivatives panel data: /api/derivatives (OKX via the web server), refreshed while visible.
-import { useEffect, useState } from 'react';
-import { API_ROUTES, type ApiErrorCode } from '@tcc/config/api_routes';
+// Derivatives panel data: /api/derivatives (OKX via the web server), refreshed while visible
+// through the shared poll hub (lib/poll.ts).
+import { API_ROUTES } from '@tcc/config/api_routes';
+import { usePoll, type ApiPollState } from '../poll';
 import type { CandleInterval } from '@tcc/config/timeframes';
 import { SCORE_UI } from '@tcc/config/ui_config';
 
@@ -22,38 +23,11 @@ export interface DerivativesData {
   fetchedAt: number;
 }
 
-export type DerivativesState =
-  | { key: string; status: 'ready'; data: DerivativesData }
-  | { key: string; status: 'error'; code: ApiErrorCode | 'network' };
+export type DerivativesState = ApiPollState<DerivativesData>;
 
 export function useDerivatives(symbol: string, interval: CandleInterval, enabled: boolean) {
-  const key = `${symbol}|${interval}`;
-  const [state, setState] = useState<DerivativesState | null>(null);
-  useEffect(() => {
-    if (!enabled || !symbol) return;
-    let stopped = false;
-    const load = async () => {
-      try {
-        const res = await fetch(
-          `${API_ROUTES.derivatives}?symbol=${encodeURIComponent(symbol)}&interval=${interval}`,
-        );
-        const body = (await res.json()) as DerivativesData & { code?: ApiErrorCode };
-        if (stopped) return;
-        setState(
-          res.ok
-            ? { key, status: 'ready', data: body }
-            : { key, status: 'error', code: body.code ?? 'provider' },
-        );
-      } catch {
-        if (!stopped) setState({ key, status: 'error', code: 'network' });
-      }
-    };
-    void load();
-    const id = setInterval(() => void load(), SCORE_UI.derivativesPollMs);
-    return () => {
-      stopped = true;
-      clearInterval(id);
-    };
-  }, [symbol, interval, key, enabled]);
-  return state?.key === key ? state : null;
+  const url = symbol
+    ? `${API_ROUTES.derivatives}?symbol=${encodeURIComponent(symbol)}&interval=${interval}`
+    : null;
+  return usePoll<DerivativesData>(url, SCORE_UI.derivativesPollMs, enabled);
 }

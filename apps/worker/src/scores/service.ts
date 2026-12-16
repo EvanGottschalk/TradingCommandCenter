@@ -16,6 +16,9 @@ import {
   type NewsProvider,
   type OkxDerivatives,
 } from '@tcc/data';
+import { createLogger } from '@tcc/node-utils/logger';
+
+const log = createLogger('scores');
 
 export interface ScoreServiceOptions {
   redisUrl: string;
@@ -47,8 +50,7 @@ export class ScoreService {
   constructor(private readonly opts: ScoreServiceOptions) {
     this.redis = new Redis(opts.redisUrl, { maxRetriesPerRequest: 2 });
     this.sub = new Redis(opts.redisUrl, { maxRetriesPerRequest: 2 });
-    for (const r of [this.redis, this.sub])
-      r.on('error', (err) => console.warn('[scores] redis error:', err.message));
+    for (const r of [this.redis, this.sub]) r.on('error', (err) => log.warn('redis error', err));
     this.engine = new ScoreEngine({
       market: opts.market,
       db: opts.db,
@@ -69,10 +71,10 @@ export class ScoreService {
     void this.sub.subscribe(SCORE_SERVICE.groupsChangedChannel).catch(() => {});
     this.sub.on('message', (channel) => {
       if (channel !== SCORE_SERVICE.groupsChangedChannel) return;
-      console.log('[scores] groups changed; recomputing');
+      log.info('groups changed; recomputing');
       TIMEFRAME_IDS.forEach((tf) => void this.run(tf));
     });
-    console.log('[scores] score service started');
+    log.info('score service started');
   }
 
   async stop(): Promise<void> {
@@ -92,7 +94,7 @@ export class ScoreService {
     try {
       return await listGroups(db, await ensureLocalUser(db));
     } catch (err) {
-      console.warn('[scores] could not read groups; using the built-ins', err);
+      log.warn('could not read groups; using the built-ins', err);
       return mergeGroups([]);
     }
   }
@@ -116,7 +118,7 @@ export class ScoreService {
       await this.redis.publish(SCORE_SERVICE.redisChannel, tf);
       if (this.opts.db) {
         await upsertScores(this.opts.db, tf, history).catch((err: unknown) =>
-          console.warn('[scores] could not save score history', err),
+          log.warn('could not save score history', err),
         );
       }
       const status = {
@@ -126,12 +128,12 @@ export class ScoreService {
         unavailable: snapshot.unavailable.length,
       };
       this.status.set(tf, status);
-      console.log(
-        `[scores] ${tf}: ${status.assets} assets, ${status.unavailable} unavailable, ` +
+      log.info(
+        `${tf}: ${status.assets} assets, ${status.unavailable} unavailable, ` +
           `market ${snapshot.market.score ?? '—'} (${status.durationMs} ms)`,
       );
     } catch (err) {
-      console.warn(`[scores] ${tf} run failed`, err);
+      log.warn(`${tf} run failed`, err);
     } finally {
       this.running.delete(tf);
       if (this.rerun.delete(tf)) void this.run(tf);

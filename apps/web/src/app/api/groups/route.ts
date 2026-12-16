@@ -6,9 +6,18 @@ import { SCORE_SERVICE } from '@tcc/config/scoring';
 import { ASSET_SYMBOL_PATTERN } from '@tcc/config/subjects';
 import { deleteGroup, listGroupRows, listGroups, mergeGroups, saveGroup } from '@tcc/data';
 import { getDb, getLocalUserId } from '@/server/db';
+import { createLogger } from '@tcc/node-utils/logger';
 import { getLiveHub } from '@/server/live-hub';
+import { withRoute } from '@/server/route';
 
 export const dynamic = 'force-dynamic';
+
+const log = createLogger('api:groups');
+
+export const GET = withRoute('groups', 'read', handleGet);
+export const POST = withRoute('groups', 'read', handlePost);
+export const PUT = withRoute('groups', 'read', handlePut);
+export const DELETE = withRoute('groups', 'read', handleDelete);
 
 const Symbols = z
   .array(z.string().trim().toUpperCase().regex(ASSET_SYMBOL_PATTERN))
@@ -36,19 +45,19 @@ const notifyWorker = () => getLiveHub()?.publish(SCORE_SERVICE.groupsChangedChan
 const isBuiltIn = (id: string) => DEFAULT_GROUPS.some((g) => g.id === id);
 
 /** Groups: built-ins with the user's edits, then custom groups. Without a database, the built-ins. */
-export async function GET() {
+async function handleGet() {
   const handle = getDb();
   if (!handle) return Response.json({ groups: mergeGroups([]), persisted: false });
   try {
     const userId = await getLocalUserId(handle);
     return Response.json({ groups: await listGroups(handle.db, userId), persisted: true });
   } catch (err) {
-    console.error('[api/groups] GET failed', err);
+    log.error('GET failed', err);
     return Response.json({ groups: mergeGroups([]), persisted: false });
   }
 }
 
-export async function POST(request: Request) {
+async function handlePost(request: Request) {
   const body = GroupBody.safeParse(await request.json().catch(() => null));
   if (!body.success) return invalid(body.error.message);
   const handle = getDb();
@@ -67,12 +76,12 @@ export async function POST(request: Request) {
     notifyWorker();
     return Response.json({ id });
   } catch (err) {
-    console.error('[api/groups] POST failed', err);
+    log.error('POST failed', err);
     return noDatabase();
   }
 }
 
-export async function PUT(request: Request) {
+async function handlePut(request: Request) {
   const body = UpdateBody.safeParse(await request.json().catch(() => null));
   if (!body.success) return invalid(body.error.message);
   const handle = getDb();
@@ -94,13 +103,13 @@ export async function PUT(request: Request) {
     notifyWorker();
     return Response.json({ ok: true });
   } catch (err) {
-    console.error('[api/groups] PUT failed', err);
+    log.error('PUT failed', err);
     return noDatabase();
   }
 }
 
 /** Delete a custom group, or restore a built-in group to its default members. */
-export async function DELETE(request: Request) {
+async function handleDelete(request: Request) {
   const id = new URL(request.url).searchParams.get('id');
   if (!id) return invalid();
   const handle = getDb();
@@ -111,7 +120,7 @@ export async function DELETE(request: Request) {
     notifyWorker();
     return Response.json({ ok: true });
   } catch (err) {
-    console.error('[api/groups] DELETE failed', err);
+    log.error('DELETE failed', err);
     return noDatabase();
   }
 }

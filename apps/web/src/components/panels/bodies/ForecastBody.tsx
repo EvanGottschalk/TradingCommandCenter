@@ -41,7 +41,7 @@ import {
   Swatch,
   type ChartLevel,
 } from '../../forecast/charts';
-import { Message, SectionTitle, Seg, UpdatedAgo } from '../../scores/parts';
+import { Message, SectionTitle, Seg, StaleNote, UpdatedAgo } from '../../scores/parts';
 import type { PanelBodyProps } from '../registry';
 
 const C = THEME.colors;
@@ -308,7 +308,7 @@ export function ForecastBody({ panelId, params }: PanelBodyProps) {
   else if (!state) body = <Message>{T.loading}</Message>;
   else if (state.status === 'error') {
     body = (
-      <Message>
+      <Message retry={state}>
         {state.code === API_ERROR_CODES.unknownSymbol
           ? state.equitiesUnavailable
             ? T.needsEquities
@@ -464,6 +464,7 @@ export function ForecastBody({ panelId, params }: PanelBodyProps) {
           {sentence(applied.question, request, anchor.price, horizonMs)}
         </div>
       )}
+      <StaleNote state={state} />
       {body}
     </div>
   );

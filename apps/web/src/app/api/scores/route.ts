@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { withRoute } from '@/server/route';
 import type { ScoreSnapshot } from '@tcc/core';
 import { API_ERROR_CODES, API_ERRORS, SCORES_STATUS } from '@tcc/config/api_routes';
 import { SCORE_SERVICE } from '@tcc/config/scoring';
@@ -6,6 +7,8 @@ import { TIMEFRAMES, type TimeframeId } from '@tcc/config/timeframes';
 import { getLiveHub } from '@/server/live-hub';
 
 export const dynamic = 'force-dynamic';
+
+export const GET = withRoute('scores', 'read', handleGet);
 
 const TIMEFRAME_IDS = Object.keys(TIMEFRAMES) as [TimeframeId, ...TimeframeId[]];
 const Query = z.object({
@@ -17,7 +20,7 @@ const Query = z.object({
 });
 
 /** Latest score snapshot per timeframe, as the worker's score service left it in Redis. */
-export async function GET(request: Request) {
+async function handleGet(request: Request) {
   const q = Query.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   if (!q.success) {
     return Response.json(

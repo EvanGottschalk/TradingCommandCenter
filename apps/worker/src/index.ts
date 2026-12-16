@@ -9,13 +9,22 @@ import {
 } from '@tcc/data';
 import { findFreePort } from '@tcc/node-utils';
 import { env } from './env';
-import { checkDatabase, checkRedis, summarizeHealth, type HealthReport } from './health';
+import {
+  checkDatabase,
+  checkRedis,
+  processMemory,
+  summarizeHealth,
+  type HealthReport,
+} from './health';
 import { ForecastJournalService } from './forecast/journal-service';
 import { LiveMarketService } from './market/service';
 import { NewsService } from './news/service';
 import { SurgeService } from './news/surge-service';
 import { ScoreService } from './scores/service';
 import { BELLWETHERS, SURGE } from '@tcc/config/reactive';
+import { createLogger } from '@tcc/node-utils/logger';
+
+const log = createLogger('worker');
 
 // Live market data, news and scores need Redis (to hear what browsers watch, publish trades, and
 // hand news feeds and score snapshots to the web app).
@@ -44,7 +53,7 @@ if (live && scores && news && surge) {
     .start()
     .then(() => surge.start())
     .finally(() => scores.start());
-} else console.log('[worker] REDIS_URL not set; live market data, news and scores disabled');
+} else log.warn('REDIS_URL not set; live market data, news and scores disabled');
 
 // Saved forecasts are resolved from candles (needs the database, not Redis).
 const journal = db ? new ForecastJournalService({ db, market }) : null;
@@ -67,6 +76,7 @@ async function buildHealthReport(): Promise<HealthReport> {
     scores: scores?.report() ?? {},
     surge: surge?.report() ?? {},
     forecastJournal: journal?.report() ?? null,
+    memory: processMemory(),
   };
 }
 
@@ -122,15 +132,15 @@ const server = createServer((req, res) => {
 // Project rule: if the port is taken, add DEV_PORT_STEP (10) and try again.
 const port = await findFreePort(env.WORKER_PORT);
 if (port !== env.WORKER_PORT) {
-  console.log(`[worker] port ${env.WORKER_PORT} is in use; using ${port} instead`);
+  log.warn(`port ${env.WORKER_PORT} is in use; using ${port} instead`);
 }
 
 server.listen(port, () => {
-  console.log(`[worker] listening on http://localhost:${port}${HEALTH.workerPath}`);
+  log.info(`listening on http://localhost:${port}${HEALTH.workerPath}`);
 });
 
 function shutdown(signal: string) {
-  console.log(`[worker] ${signal} received, shutting down`);
+  log.info(`${signal} received, shutting down`);
   void Promise.allSettled([
     live?.stop(),
     journal?.stop(),

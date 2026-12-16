@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 complete (2026-12-14); Phase 3 complete (2026-12-14); Phase 4 complete (2026-12-14); Phase 5 complete (2026-12-14); Phase 6 complete (2026-12-14); Phase 7 complete (2026-12-15); Phase 8 next. See §15 for the progress log.
+**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 complete (2026-12-14); Phase 3 complete (2026-12-14); Phase 4 complete (2026-12-14); Phase 5 complete (2026-12-14); Phase 6 complete (2026-12-14); Phase 7 complete (2026-12-15); Phase 8 complete (2026-12-16). **The initial plan is complete.** See §15 for the progress log; follow-ups are in `App Future Features To-do List.md`.
 **Date:** 2026-12-08
 **Scope:** App foundation, the **Analysis** section (built as an Adobe Premiere Pro–style modular panel system), and the **Forecast Tool**, which is a *panel type* rather than its own section (see `App Initial Description.md`). Trade execution and automation are out of scope for this plan, but the architecture leaves room for them (see §9).
 
@@ -681,3 +681,56 @@ Details: `Features/7 - Forecast Tool.md`; design: `Plans/5 - Phase 7 Forecast To
 - Forecasts compute in the web server, not a worker queue: they are fast enough.
 - Q3 and Q4 under-forecast touches at low probabilities. This is an open item; the weights were not tuned on one report.
 - Equities untested live (no Alpaca keys).
+
+### Phase 8: Polish & hardening (complete, 2026-12-16)
+
+Details: `Features/8 - Observability & Performance.md`; design and all measurements: `Plans/6 - Phase 8 Polish & Hardening Design.md` (§8).
+
+**Delivered:**
+- **Measurement:** perf overlay (`?perf=1` or the palette), a 16-panel stress workspace (palette action), `npm run perf:probe`, and memory in both health endpoints.
+- **Crash isolation:** an error boundary around every panel body with *Reload panel*.
+- **One polling hook** (`usePoll` / `PollHub`):
+  - one request per URL per window;
+  - nothing at all while the tab is hidden;
+  - error backoff to 5 minutes, with the last good data kept as *stale*;
+  - `refreshPoll` after mutations.
+  - Used by forecast, calibration, journal, risk, correlation, derivatives and calendar.
+- **Server:**
+  - `withRoute` on every API route except health and the SSE stream (rate limit, timing, request ids on 500s);
+  - token-bucket rate limits (compute 60/min, read 600/min → 429 + `Retry-After`);
+  - the `ttl-cache` fixed (per-entry TTL, LRU, pending kept);
+  - at most 4 in-flight requests per provider host.
+- **Logging:** `@tcc/node-utils/logger` with `LOG_LEVEL` (new optional env value), JSON in production, used by the worker, `@tcc/data` and the API routes.
+- **States:** Retry and failure reasons on panel errors, a *stale* note, and a connection banner.
+- **Palette:**
+  - ranked matching with highlights;
+  - full asset search;
+  - recent items;
+  - actions with shortcut hints;
+  - typed-ticker guesses rank below real matches.
+- **Performance:** candle feeds shared per symbol|interval.
+- **Forecast:** a fit/holdout recalibration experiment at the end of every calibration report.
+
+**Verified (done-when: "performance targets met with 15+ live panels; all dev_notes current"):**
+- `npm run check`: 256 tests (38 new). Lint and Prettier pass; the production build passes.
+- 16 live panels, foreground: median **145 fps**, p95 frame 7.6–13.9 ms, long tasks 0–2/min after start-up.
+- Heap: 46–53 MB over 15.7 minutes with no upward trend.
+- Requests: 5 candle history loads for 5 unique feeds; API p95 within target.
+- Limitation: Chrome backgrounded the tab after ~2 minutes in both runs, so the full 15-minute frame-rate run was not possible (Plan 6 §8.3).
+- Rate limit live: 21 × 200, then 429 `retry-after: 1`. Production logs are JSON lines.
+- **0 requests while the tab is hidden** (166 s); every overdue poll catches up once when the tab is shown.
+- A journal entry resolved at expiry, live.
+- Palette live: *stress* now ranks the workspace and the action above *Show STRESS*.
+- Docs: every `dev_notes` file reviewed and updated; `Features/8` added.
+
+**Changes from the plan:**
+- Isotonic recalibration of Q1–Q4 was tried and **rejected**: it made the holdout worse on every question (Plan 6 §8.4).
+- No skeleton rows, no Screener / Heatmap memoization, and no unfocused-chart throttling: the measurements showed nothing to gain.
+- The calendar stays on its own fetch (30-minute cache), now behind the per-host cap.
+- No error-boundary component test: the test environment has no DOM (To-do).
+- Found while measuring and fixed:
+  - the hidden-tab polling of the old per-panel pollers;
+  - a Forecast panel's minute-by-minute URL change fetching while hidden;
+  - the palette running *Show STRESS*;
+  - the `ttl-cache` eviction bug;
+  - tied probabilities in the new isotonic fit (caught by its test).

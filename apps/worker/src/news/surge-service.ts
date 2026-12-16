@@ -14,7 +14,10 @@ import {
 import { NEWS } from '@tcc/config/news';
 import { ATTRIBUTION, BELLWETHERS, SURGE, type Bellwether } from '@tcc/config/reactive';
 import { loadSurgeEvents, saveSurgeEvent, type Db, type MarketDirectory } from '@tcc/data';
+import { createLogger } from '@tcc/node-utils/logger';
 import type { NewsService } from './service';
+
+const log = createLogger('surge');
 
 interface SymbolState {
   active: SurgeEvent | null;
@@ -55,11 +58,11 @@ export class SurgeService {
           void saveSurgeEvent(this.opts.db, e).catch(() => {});
         }
       } catch (err) {
-        console.warn('[surge] could not load surge history', err);
+        log.warn('could not load surge history', err);
       }
     }
     this.schedule(0);
-    console.log(`[surge] watching ${BELLWETHERS.map((b) => b.symbol).join(', ')}`);
+    log.info(`watching ${BELLWETHERS.map((b) => b.symbol).join(', ')}`);
   }
 
   async stop(): Promise<void> {
@@ -123,7 +126,7 @@ export class SurgeService {
         const reading = candles ? surgeReading(candles) : null;
         if (reading) this.handle(b, reading, false);
       } catch (err) {
-        console.warn(`[surge] ${b.symbol} check failed:`, err instanceof Error ? err.message : err);
+        log.warn(`${b.symbol} check failed`, err);
       }
     }
   }
@@ -186,8 +189,8 @@ export class SurgeService {
     s.active = event;
     s.below = 0;
     this.events = [event, ...this.events].slice(0, NEWS.feedSurges);
-    console.log(
-      `[surge] ${simulated ? 'SIMULATED ' : ''}${b.symbol} surge: ${reading.returnPct.toFixed(2)}% ` +
+    log.info(
+      `${simulated ? 'SIMULATED ' : ''}${b.symbol} surge: ${reading.returnPct.toFixed(2)}% ` +
         `in ${SURGE.windowMinutes}m (z ${reading.z.toFixed(1)}, volume ×${reading.volumeRatio.toFixed(1)})`,
     );
     this.opts.news.enterSurge(b.symbol, b.query, now + SURGE.surgeWindowMs);
@@ -211,7 +214,7 @@ export class SurgeService {
     s.active = null;
     s.below = 0;
     s.cooldownUntil = now + SURGE.cooldownMs;
-    console.log(`[surge] ${b.symbol} surge ended`);
+    log.info(`${b.symbol} surge ended`);
     this.save(e);
   }
 
@@ -219,7 +222,7 @@ export class SurgeService {
     this.opts.news.markDirty();
     if (this.opts.db)
       void saveSurgeEvent(this.opts.db, e).catch((err: unknown) =>
-        console.warn('[surge] could not save event', err),
+        log.warn('could not save event', err),
       );
   }
 
@@ -265,10 +268,7 @@ export class SurgeService {
           };
         }
       } catch (err) {
-        console.warn(
-          '[surge] LLM attribution failed; using rules',
-          err instanceof Error ? err.message : err,
-        );
+        log.warn('LLM attribution failed; using rules', err);
       }
     }
     // Keep a better earlier answer if the new pass found nothing (e.g. a story aged out).

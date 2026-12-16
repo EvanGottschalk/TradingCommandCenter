@@ -246,5 +246,56 @@ export const BUILT_IN_WORKSPACES: readonly BuiltInWorkspace[] = [
   },
 ];
 
+// Phase 8 perf stress test (Plans/6 §3.1): 16 visible live panels in a 4 × 4 grid. Not seeded into
+// any section; the palette's perf action creates it as an ordinary (deletable) workspace.
+const at = (ref: string, direction: 'right' | 'below') => ({ ref, direction }) as const;
+const ETH: RecipeSubject = { kind: 'asset', symbol: 'ETH' };
+const SOL: RecipeSubject = { kind: 'asset', symbol: 'SOL' };
+const DOGE: RecipeSubject = { kind: 'asset', symbol: 'DOGE' };
+export const PERF_STRESS_WORKSPACE: BuiltInWorkspace = {
+  key: 'perfStress',
+  name: 'Perf Stress (16 panels)',
+  section: 'analysis',
+  panels: [
+    // Top row, left to right
+    {
+      ref: 'a1',
+      type: 'priceChart',
+      subject: BTC,
+      timeframe: 'scalp',
+      link: 'red',
+      settings: { overlays: ['ema', 'vwap', 'bollinger'], panes: ['rsi', 'macd'] },
+    },
+    {
+      ref: 'b1',
+      type: 'priceChart',
+      subject: BTC,
+      timeframe: 'intraday',
+      link: 'red',
+      place: at('a1', 'right'),
+    },
+    { ref: 'c1', type: 'marketPulse', place: at('b1', 'right') },
+    { ref: 'd1', type: 'newsFeed', place: at('c1', 'right') },
+    // Columns, top to bottom
+    { ref: 'a2', type: 'priceChart', subject: ETH, place: at('a1', 'below') },
+    { ref: 'a3', type: 'priceChart', subject: SOL, place: at('a2', 'below') },
+    { ref: 'a4', type: 'priceChart', subject: DOGE, place: at('a3', 'below') },
+    { ref: 'b2', type: 'technicalSentiment', subject: BTC, link: 'red', place: at('b1', 'below') },
+    { ref: 'b3', type: 'scorecard', subject: BTC, link: 'red', place: at('b2', 'below') },
+    { ref: 'b4', type: 'derivatives', subject: BTC, link: 'red', place: at('b3', 'below') },
+    { ref: 'c2', type: 'groupHeatmap', place: at('c1', 'below') },
+    { ref: 'c3', type: 'screener', place: at('c2', 'below') },
+    { ref: 'c4', type: 'breadth', subject: { kind: 'market' }, place: at('c3', 'below') },
+    { ref: 'd2', type: 'forecast', subject: BTC, link: 'red', place: at('d1', 'below') },
+    { ref: 'd3', type: 'riskSizer', subject: BTC, link: 'red', place: at('d2', 'below') },
+    {
+      ref: 'd4',
+      type: 'correlationMatrix',
+      subject: { kind: 'group', id: 'crypto-majors' },
+      place: at('d3', 'below'),
+    },
+  ],
+};
+
 // Maximum number of workspaces reachable with Alt+Shift+1…9.
 export const WORKSPACE_SHORTCUT_COUNT = 9;

@@ -52,6 +52,7 @@ export const PRICE_CHART = {
   indicatorPaneStretch: 0.35, // Each indicator pane's height relative to the price pane (1)
   indicatorThrottleMs: 500, // Recompute live indicator values at most this often
   maxLiveBars: 3000, // Oldest bars are dropped from memory past this while streaming
+  feedLingerMs: 30_000, // A shared candle feed stays open this long after its last panel leaves
 } as const;
 
 export const NUMBER_FORMAT = {
@@ -162,4 +163,10 @@ export const TOAST = {
 export const COMMAND_PALETTE = {
   width: 560, // Palette width (px)
   maxResults: 12, // Max results shown per query
+  perSection: 6, // Max results per section while searching
+  recentCount: 6, // Recently run items shown on an empty query
+  searchDebounceMs: 150, // Delay before the full asset search runs
+  // A typed ticker that matched nothing known (e.g. "PEPE") still offers "Show PEPE", ranked
+  // below every real match so it never beats an action or panel the query names.
+  typedGuessScore: 150,
 } as const;

@@ -35,6 +35,8 @@ export const API_ERRORS = {
   forecastHorizon: 'horizon out of range',
   forecastNoSession: 'the market has no trading session within the horizon',
   notFound: 'not found',
+  rateLimited: 'too many requests; slow down',
+  internal: 'internal error',
 } as const;
 
 // Machine-readable error codes in API error bodies.
@@ -51,6 +53,8 @@ export const API_ERROR_CODES = {
   horizon: 'horizon',
   noSession: 'noSession',
   notFound: 'notFound',
+  rateLimited: 'rateLimited',
+  internal: 'internal',
 } as const;
 
 /** /api/scores status: why there is no snapshot for a timeframe. */

@@ -10,6 +10,7 @@
     "report:scores": "tsx src/scripts/validate-scores.ts",
     "surge:simulate": "tsx src/scripts/simulate-surge.ts",
     "report:forecast": "tsx src/scripts/forecast-calibration.ts",
+    "perf:probe": "tsx src/scripts/perf-probe.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "dependencies": {

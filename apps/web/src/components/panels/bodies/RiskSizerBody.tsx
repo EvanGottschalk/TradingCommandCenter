@@ -27,7 +27,7 @@ import { themeColor, themeFont } from '@/lib/theme-vars';
 import { useElementSize } from '@/lib/use-element-size';
 import { setPanelSettings } from '@/lib/workspace/link-bus';
 import { useWorkspaceStore } from '@/lib/workspace/store';
-import { LineChart, Message, SectionTitle, Seg, UpdatedAgo } from '../../scores/parts';
+import { LineChart, Message, SectionTitle, Seg, StaleNote, UpdatedAgo } from '../../scores/parts';
 import type { PanelBodyProps } from '../registry';
 
 const C = THEME.colors;
@@ -65,7 +65,7 @@ export function RiskSizerBody({ panelId, params }: PanelBodyProps) {
   else if (!state) body = <Message>{RISK_TEXT.loading}</Message>;
   else if (state.status === 'error') {
     body = (
-      <Message>
+      <Message retry={state}>
         {state.code === API_ERROR_CODES.unknownSymbol
           ? state.equitiesUnavailable
             ? RISK_TEXT.needsEquities
@@ -93,6 +93,7 @@ export function RiskSizerBody({ panelId, params }: PanelBodyProps) {
       className="flex h-full flex-col overflow-y-auto px-3 pb-3 text-xs"
       style={{ fontFamily: themeFont('data') }}
     >
+      <StaleNote state={state} />
       {body}
     </div>
   );

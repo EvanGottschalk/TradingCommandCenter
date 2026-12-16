@@ -17,6 +17,7 @@
   "dependencies": {
     "@tcc/config": "*",
     "@tcc/core": "*",
+    "@tcc/node-utils": "*",
     "drizzle-orm": "^0.45.4",
     "postgres": "^3.4.7"
   },

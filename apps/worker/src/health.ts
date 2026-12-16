@@ -24,6 +24,19 @@ export interface HealthReport {
   surge?: Record<string, unknown>;
   /** Forecast journal resolver: last run and entries resolved since start (null without a DB). */
   forecastJournal?: { lastRun: number | null; resolved: number } | null;
+  /** Process memory in MB (Phase 8 perf probe). */
+  memory?: ProcessMemory;
+}
+
+export interface ProcessMemory {
+  rssMb: number;
+  heapUsedMb: number;
+}
+
+const MB = 1048576;
+export function processMemory(): ProcessMemory {
+  const m = process.memoryUsage();
+  return { rssMb: Math.round(m.rss / MB), heapUsedMb: Math.round(m.heapUsed / MB) };
 }
 
 /** Overall status: ok only if every dependency is ok; down if any check failed; otherwise degraded. */

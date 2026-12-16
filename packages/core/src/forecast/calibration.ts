@@ -22,6 +22,8 @@ export interface CalibrationRecord {
   interval: CandleInterval;
   p: number;
   y: number;
+  /** When the forecast was made (the origin bar's close time), for time-ordered splits. */
+  originTs?: number;
 }
 
 export interface ReliabilityBin {
@@ -144,6 +146,100 @@ export function summarizeCalibration(
   return { createdAt, symbols: [...symbols], records: records.length, questions };
 }
 
+// ---------------------------------------------------------------------------------------------
+// Recalibration experiment (Plans/6 §3.9): fit an isotonic map p → p' on the older half of the
+// origins and score it on the newer half. Kept out of production unless the holdout improves.
+// ---------------------------------------------------------------------------------------------
+
+/** Monotone step map: `p` at or above `x[i]` (and below `x[i + 1]`) maps to `y[i]`. */
+export interface IsotonicMap {
+  x: number[];
+  y: number[];
+}
+
+/** Isotonic regression of y on p (pool-adjacent-violators). */
+export function fitIsotonic(pairs: readonly { p: number; y: number }[]): IsotonicMap {
+  const sorted = [...pairs].sort((a, b) => a.p - b.p);
+  const blocks: { x: number; sum: number; n: number }[] = [];
+  for (const r of sorted) {
+    const last = blocks[blocks.length - 1];
+    if (last && last.x === r.p) {
+      // Equal forecasts form one point before pooling.
+      last.sum += r.y;
+      last.n++;
+    } else blocks.push({ x: r.p, sum: r.y, n: 1 });
+    while (blocks.length > 1) {
+      const b = blocks[blocks.length - 1]!;
+      const a = blocks[blocks.length - 2]!;
+      if (a.sum / a.n <= b.sum / b.n) break;
+      blocks.splice(blocks.length - 2, 2, { x: a.x, sum: a.sum + b.sum, n: a.n + b.n });
+    }
+  }
+  return { x: blocks.map((b) => b.x), y: blocks.map((b) => b.sum / b.n) };
+}
+
+export function applyIsotonic(map: IsotonicMap, p: number): number {
+  if (!map.x.length) return p;
+  let lo = 0;
+  let hi = map.x.length - 1;
+  if (p < map.x[0]!) return map.y[0]!;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (map.x[mid]! <= p) lo = mid;
+    else hi = mid - 1;
+  }
+  return map.y[lo]!;
+}
+
+export interface HoldoutResult {
+  question: ForecastQuestion;
+  nFit: number;
+  nHoldout: number;
+  /** Holdout Brier of the blend as is, after the fitted map, and of the fit half's base rate. */
+  rawBrier: number | null;
+  recalibratedBrier: number | null;
+  baseBrier: number | null;
+}
+
+/**
+ * Split each question's blend records by time within each interval (older `fitShare` = fit, rest
+ * = holdout), fit one isotonic map on the pooled fit part and score both versions on the holdout.
+ */
+export function holdoutExperiment(
+  records: readonly CalibrationRecord[],
+  questions: readonly ForecastQuestion[] = FORECAST_QUESTIONS,
+  fitShare = 0.5,
+): HoldoutResult[] {
+  return questions.map((question) => {
+    // Split within each interval (their origins span very different time ranges), then pool.
+    const fit: CalibrationRecord[] = [];
+    const hold: CalibrationRecord[] = [];
+    const byInterval = new Map<CandleInterval, CalibrationRecord[]>();
+    for (const r of records) {
+      if (r.model !== 'blend' || r.question !== question || r.originTs === undefined) continue;
+      const list = byInterval.get(r.interval) ?? [];
+      list.push(r);
+      byInterval.set(r.interval, list);
+    }
+    for (const rows of byInterval.values()) {
+      rows.sort((a, b) => a.originTs! - b.originTs!);
+      const cut = Math.floor(rows.length * fitShare);
+      fit.push(...rows.slice(0, cut));
+      hold.push(...rows.slice(cut));
+    }
+    const map = fitIsotonic(fit);
+    const fitRate = fit.length ? fit.reduce((s, r) => s + r.y, 0) / fit.length : null;
+    return {
+      question,
+      nFit: fit.length,
+      nHoldout: hold.length,
+      rawBrier: brier(hold),
+      recalibratedBrier: brier(hold.map((r) => ({ p: applyIsotonic(map, r.p), y: r.y }))),
+      baseBrier: fitRate === null ? null : brier(hold.map((r) => ({ p: fitRate, y: r.y }))),
+    };
+  });
+}
+
 export interface HarnessRun {
   bars: readonly Candle[];
   interval: CandleInterval;
@@ -223,7 +319,14 @@ export function calibrationRecords(run: HarnessRun): CalibrationRecord[] {
           const y = headlineOutcome(q, req, outcome);
           if (y === null) continue;
           for (const e of entries) {
-            out.push({ question: q, model: e.model, interval, p: headlineOf(q, req, e.s), y });
+            out.push({
+              question: q,
+              model: e.model,
+              interval,
+              p: headlineOf(q, req, e.s),
+              y,
+              originTs: nowMs,
+            });
           }
         }
       }

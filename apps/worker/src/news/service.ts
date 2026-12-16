@@ -38,7 +38,10 @@ import {
   type Db,
   type NewsProvider,
 } from '@tcc/data';
+import { createLogger } from '@tcc/node-utils/logger';
 import { LlmScorer } from './llm';
+
+const log = createLogger('news');
 
 const TICK_MS = 2_000;
 
@@ -93,7 +96,7 @@ export class NewsService implements NewsProvider {
 
   constructor(private readonly opts: NewsServiceOptions) {
     this.redis = new Redis(opts.redisUrl, { maxRetriesPerRequest: 2 });
-    this.redis.on('error', (err) => console.warn('[news] redis error:', err.message));
+    this.redis.on('error', (err) => log.warn('redis error', err));
     const now = Date.now();
     this.sources = NEWS_SOURCES.map((source, k) => ({
       source,
@@ -119,9 +122,7 @@ export class NewsService implements NewsProvider {
     this.timers.push(setInterval(() => this.tick(), TICK_MS));
     this.timers.push(setInterval(() => void this.publish(), NEWS.publishMs));
     if (this.llm) this.timers.push(setInterval(() => void this.runLlm(), LLM.intervalMs));
-    console.log(
-      `[news] news service started (${this.sources.length} sources, LLM ${this.llm ? 'on' : 'off'})`,
-    );
+    log.info('news service started', { sources: this.sources.length, llm: !!this.llm });
   }
 
   async stop(): Promise<void> {
@@ -224,7 +225,7 @@ export class NewsService implements NewsProvider {
     // Pull every source forward so the cause is found quickly.
     const now = Date.now();
     for (const s of this.sources) s.nextAt = Math.min(s.nextAt, now);
-    console.log(`[news] Surge Mode on for ${symbol} until ${new Date(until).toISOString()}`);
+    log.info(`Surge Mode on for ${symbol} until ${new Date(until).toISOString()}`);
   }
 
   private surgeActive(now: number): boolean {
@@ -270,7 +271,7 @@ export class NewsService implements NewsProvider {
       const added = await this.ingest(entries, s.source);
       s.failures = 0;
       s.status = { ...s.status, ok: true, lastFetch: started, error: null, items: entries.length };
-      if (added) console.log(`[news] ${s.source.id}: +${added}`);
+      if (added) log.debug(`${s.source.id}: +${added}`);
     } catch (err) {
       s.failures++;
       s.status = {
@@ -302,9 +303,9 @@ export class NewsService implements NewsProvider {
         sectors: q.sectors,
       };
       const added = await this.ingest(entries, source);
-      if (added) console.log(`[news] search "${q.query}": +${added}`);
+      if (added) log.debug(`search "${q.query}": +${added}`);
     } catch (err) {
-      console.warn(`[news] search "${q.query}" failed:`, err instanceof Error ? err.message : err);
+      log.warn(`search "${q.query}" failed`, err);
     }
   }
 
@@ -351,7 +352,7 @@ export class NewsService implements NewsProvider {
       this.dirty = true;
       if (this.opts.db) {
         await saveNewsItems(this.opts.db, fresh).catch((err: unknown) =>
-          console.warn('[news] could not save items', err),
+          log.warn('could not save items', err),
         );
       }
     }
@@ -372,10 +373,10 @@ export class NewsService implements NewsProvider {
         this.clusterer.setLlm(clusterId, view);
         this.llmTried.add(clusterId);
       }
-      console.log(`[news] restored ${items.length} items (${llm.size} LLM-scored stories)`);
+      log.info(`restored ${items.length} items (${llm.size} LLM-scored stories)`);
       this.dirty = true;
     } catch (err) {
-      console.warn('[news] could not restore items', err);
+      log.warn('could not restore items', err);
     }
   }
 
@@ -395,18 +396,15 @@ export class NewsService implements NewsProvider {
         this.clusterer.setLlm(id, view);
         if (this.opts.db)
           await saveClusterLlm(this.opts.db, id, view).catch((err: unknown) =>
-            console.warn('[news] could not save LLM view', err),
+            log.warn('could not save LLM view', err),
           );
       }
       if (views.size) {
         this.dirty = true;
-        console.log(`[news] LLM scored ${views.size} stories`);
+        log.info(`LLM scored ${views.size} stories`);
       }
     } catch (err) {
-      console.warn(
-        '[news] LLM scoring failed; rule scores stay',
-        err instanceof Error ? err.message : err,
-      );
+      log.warn('LLM scoring failed; rule scores stay', err);
     } finally {
       this.llmRunning = false;
     }
@@ -443,7 +441,7 @@ export class NewsService implements NewsProvider {
       await this.redis.set(NEWS.redisFeedKey, JSON.stringify(feed), 'EX', NEWS.feedTtlSec);
       await this.redis.publish(NEWS.redisChannel, String(now));
     } catch (err) {
-      console.warn('[news] could not publish feed', err instanceof Error ? err.message : err);
+      log.warn('could not publish feed', err);
     }
   }
 }

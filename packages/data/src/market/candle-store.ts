@@ -7,6 +7,9 @@ import { INTERVAL_SECONDS, type CandleInterval } from '@tcc/config/timeframes';
 import type { Db } from '../client';
 import { assets, candles } from '../schema';
 import type { MarketDataProvider, SymbolInfo } from './types';
+import { createLogger } from '@tcc/node-utils/logger';
+
+const log = createLogger('candles');
 
 let cacheDownUntil = 0;
 
@@ -132,7 +135,7 @@ export async function loadHistory(
       stored = await readCandles(db, assetId, info.venue, interval, limit);
     } catch (err) {
       cacheDownUntil = Date.now() + MARKET_DATA.cacheRetryAfterMs;
-      console.warn('[market] candle cache unavailable; using the provider only for now', err);
+      log.warn('candle cache unavailable; using the provider only for now', err);
       assetId = null;
     }
   }
@@ -142,7 +145,7 @@ export async function loadHistory(
     });
     if (db && assetId !== null && fetched.length) {
       await upsertCandles(db, assetId, info.venue, interval, fetched).catch((err: unknown) =>
-        console.warn('[market] candle cache write failed', err),
+        log.warn('candle cache write failed', err),
       );
     }
     return { candles: mergeCandles(stored, fetched).slice(-limit), stale: false };

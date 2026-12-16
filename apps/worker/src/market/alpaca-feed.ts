@@ -1,7 +1,10 @@
 // Alpaca market data WebSocket (US equities, IEX feed). Requires ALPACA_API_KEY / ALPACA_API_SECRET.
 // NOTE: not yet exercised against the live service (no keys configured as of 2026-12-13).
 import { ALPACA } from '@tcc/config/data_providers';
+import { createLogger } from '@tcc/node-utils/logger';
 import { SocketFeed, type FeedEvents, type FeedTrade } from './socket-feed';
+
+const log = createLogger('feed');
 
 interface AlpacaMessage {
   T: string; // 'success' | 'error' | 't' (trade) | 'subscription' | …
@@ -61,7 +64,7 @@ export class AlpacaFeed extends SocketFeed {
 
   protected handleMessage(data: string) {
     const { trades, authenticated, error } = parseAlpacaMessages(data);
-    if (error) console.warn(`[${this.venue}] ${error}`);
+    if (error) log.warn(String(error), undefined, { venue: this.venue });
     if (authenticated) this.ready();
     for (const t of trades) this.events.onTrade(t);
   }

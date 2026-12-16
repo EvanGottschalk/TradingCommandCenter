@@ -6,8 +6,9 @@ import type { ScoreBandId } from '@tcc/config/scoring';
 import { SCORE_SCALE } from '@tcc/config/scoring';
 import { THEME } from '@tcc/config/theme';
 import { SCORE_UI } from '@tcc/config/ui_config';
-import { NUMBER_TEXT, SCORE_TEXT } from '@tcc/config/ui_text';
-import { SCORES_STATUS } from '@tcc/config/api_routes';
+import { FETCH_STATE_TEXT, NUMBER_TEXT, SCORE_TEXT } from '@tcc/config/ui_text';
+import { API_ERROR_CODES, SCORES_STATUS } from '@tcc/config/api_routes';
+import { refreshPoll } from '@/lib/poll';
 import { useScoreStore } from '@/lib/scores/store';
 import { themeColor, themeFont } from '@/lib/theme-vars';
 import { useNow } from '@/lib/use-now';
@@ -294,13 +295,57 @@ export function sparkTimes(lastTs: number, count: number, stepMs: number): numbe
   return Array.from({ length: count }, (_, k) => lastTs - (count - 1 - k) * stepMs);
 }
 
-export function Message({ children }: { children: ReactNode }) {
+/**
+ * A centered panel message. Pass `retry` (a failed poll state) to add the failure reason and a
+ * Retry action that refetches that URL for every panel sharing it.
+ */
+export function Message({
+  children,
+  retry,
+}: {
+  children: ReactNode;
+  retry?: { key: string; code: string };
+}) {
+  const reason =
+    retry?.code === API_ERROR_CODES.rateLimited
+      ? FETCH_STATE_TEXT.rateLimited
+      : retry?.code === 'network'
+        ? FETCH_STATE_TEXT.network
+        : null;
   return (
     <div
       className="flex h-full flex-col items-center justify-center p-4 text-center text-xs leading-relaxed"
       style={{ color: themeColor('textMuted') }}
     >
       <div className="max-w-sm">{children}</div>
+      {reason && (
+        <div className="mt-1 max-w-sm" style={{ color: themeColor('textFaint') }}>
+          {reason}
+        </div>
+      )}
+      {retry && (
+        <button
+          type="button"
+          className="tcc-button mt-2 rounded px-3 py-1"
+          onClick={() => refreshPoll(retry.key)}
+        >
+          {FETCH_STATE_TEXT.retry}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A thin note while a poll is failing but last-good data is still shown. */
+export function StaleNote({ state }: { state: { status: string; stale?: boolean } | null }) {
+  if (state?.status !== 'ready' || !state.stale) return null;
+  return (
+    <div
+      className="shrink-0 py-1 text-[10px]"
+      role="status"
+      style={{ color: themeColor('warning') }}
+    >
+      {FETCH_STATE_TEXT.stale}
     </div>
   );
 }

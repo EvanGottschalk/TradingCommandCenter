@@ -8,7 +8,9 @@ import { usePrefsStore } from '@/lib/workspace/prefs';
 import { useUiStore } from '@/lib/ui-store';
 import { themeColor } from '@/lib/theme-vars';
 import { CommandPalette } from './CommandPalette';
+import { ConnectionBanner } from './ConnectionBanner';
 import { LeftRail } from './LeftRail';
+import { PerfOverlay } from './PerfOverlay';
 import { ShortcutEditor } from './ShortcutEditor';
 
 function Toast() {
@@ -44,6 +46,8 @@ export function AppShell({ children }: { children: ReactNode }) {
       <CommandPalette />
       <ShortcutEditor />
       <GroupEditor />
+      <PerfOverlay />
+      <ConnectionBanner />
       <Toast />
     </div>
   );

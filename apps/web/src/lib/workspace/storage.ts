@@ -36,6 +36,9 @@ export const localStore = {
   setLive: (id: string, layout: SerializedDockview | null) => writeJSON(key('live', id), layout),
   getPrefs: () => readJSON<Preferences>(key('prefs')),
   setPrefs: (prefs: Preferences) => writeJSON(key('prefs'), prefs),
+  /** Command palette recents (this browser only). */
+  getPaletteRecent: <T>() => readJSON<T[]>(key('paletteRecent')),
+  setPaletteRecent: <T>(items: T[]) => writeJSON(key('paletteRecent'), items),
 };
 
 async function request<T>(url: string, init?: RequestInit): Promise<T | null> {

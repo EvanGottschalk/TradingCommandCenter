@@ -8,6 +8,7 @@ import type { AssetScore, GroupScore, ScoreSnapshot } from '@tcc/core';
 import { API_ROUTES, SCORES_STATUS, type ScoresStatus } from '@tcc/config/api_routes';
 import type { TimeframeId } from '@tcc/config/timeframes';
 import { SCORE_UI } from '@tcc/config/ui_config';
+import { noteNetwork } from '../poll';
 
 interface ScoreState {
   snapshots: Partial<Record<TimeframeId, ScoreSnapshot>>;
@@ -41,7 +42,9 @@ async function poll(): Promise<void> {
       status: body.status,
       fetchedAt: Date.now(),
     }));
+    noteNetwork(false);
   } catch {
+    noteNetwork(true);
     useScoreStore.setState({ status: 'error', fetchedAt: Date.now() });
   } finally {
     inflight = false;
