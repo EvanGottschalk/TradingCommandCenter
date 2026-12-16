@@ -1,0 +1,235 @@
+// Calibration (Plans/5 §3): Brier score, reliability bins, and the backtest harness. At past origins
+// it asks the four questions using only earlier bars, then scores them on the real bars after.
+import {
+  FORECAST_CALIBRATION,
+  FORECAST_MODELS,
+  FORECAST_QUESTIONS,
+  type ForecastModelId,
+  type ForecastQuestion,
+} from '@tcc/config/forecast';
+import { INTERVAL_SECONDS, type CandleInterval } from '@tcc/config/timeframes';
+import { seededRandom } from '../risk/distributions';
+import type { Candle } from '../types';
+import { headlineOf } from './blend';
+import { forecast } from './forecast';
+import { scanWindow } from './outcome';
+import type { ForecastOutcome, ForecastRequest, ModelSummary } from './types';
+
+/** One scored forecast: predicted probability p of the headline event and what happened (0, ½, 1). */
+export interface CalibrationRecord {
+  question: ForecastQuestion;
+  model: ForecastModelId | 'blend';
+  interval: CandleInterval;
+  p: number;
+  y: number;
+}
+
+export interface ReliabilityBin {
+  from: number;
+  to: number;
+  n: number;
+  meanP: number | null;
+  observed: number | null;
+}
+
+export function brier(pairs: readonly { p: number; y: number }[]): number | null {
+  if (!pairs.length) return null;
+  return pairs.reduce((s, r) => s + (r.p - r.y) ** 2, 0) / pairs.length;
+}
+
+/** Brier of always forecasting the sample's own frequency (the no-skill baseline). */
+export function baseRateBrier(pairs: readonly { y: number }[]): number | null {
+  if (!pairs.length) return null;
+  const rate = pairs.reduce((s, r) => s + r.y, 0) / pairs.length;
+  return pairs.reduce((s, r) => s + (rate - r.y) ** 2, 0) / pairs.length;
+}
+
+export function reliability(
+  pairs: readonly { p: number; y: number }[],
+  bins: number = FORECAST_CALIBRATION.reliabilityBins,
+): ReliabilityBin[] {
+  const out = Array.from({ length: bins }, (_, i) => ({
+    from: i / bins,
+    to: (i + 1) / bins,
+    n: 0,
+    sumP: 0,
+    sumY: 0,
+  }));
+  for (const r of pairs) {
+    const b = out[Math.min(bins - 1, Math.max(0, Math.floor(r.p * bins)))]!;
+    b.n++;
+    b.sumP += r.p;
+    b.sumY += r.y;
+  }
+  return out.map((b) => ({
+    from: b.from,
+    to: b.to,
+    n: b.n,
+    meanP: b.n ? b.sumP / b.n : null,
+    observed: b.n ? b.sumY / b.n : null,
+  }));
+}
+
+/** The headline event's result for a question, from an outcome (null while still undecided). */
+export function headlineOutcome(
+  question: ForecastQuestion,
+  request: Pick<ForecastRequest, 'lower' | 'upper'>,
+  o: ForecastOutcome,
+): number | null {
+  switch (question) {
+    case 'q1':
+      if (o.first === 'upper') return 1;
+      if (o.first === 'lower') return 0;
+      if (o.first === 'both') return 0.5;
+      return o.final ? 0 : null;
+    case 'q2':
+      return o.final && o.terminal !== null && request.upper !== null
+        ? o.terminal >= request.upper
+          ? 1
+          : 0
+        : null;
+    case 'q3': {
+      const touched = request.lower !== null ? o.touchedLower : o.touchedUpper;
+      return touched ? 1 : o.final ? 0 : null;
+    }
+    case 'q4':
+      return o.touchedLower || o.touchedUpper ? 1 : o.final ? 0 : null;
+  }
+}
+
+export interface QuestionCalibration {
+  n: number;
+  baseRate: number | null;
+  baseBrier: number | null;
+  brier: Record<ForecastModelId | 'blend', number | null>;
+  /** Blend Brier per interval. */
+  byInterval: Partial<Record<CandleInterval, { n: number; brier: number | null }>>;
+  reliability: ReliabilityBin[];
+}
+
+export interface CalibrationReport {
+  createdAt: number;
+  symbols: string[];
+  records: number;
+  questions: Record<ForecastQuestion, QuestionCalibration>;
+}
+
+export function summarizeCalibration(
+  records: readonly CalibrationRecord[],
+  symbols: readonly string[],
+  createdAt: number,
+): CalibrationReport {
+  const questions = {} as Record<ForecastQuestion, QuestionCalibration>;
+  for (const q of FORECAST_QUESTIONS) {
+    const forQ = records.filter((r) => r.question === q);
+    const blend = forQ.filter((r) => r.model === 'blend');
+    const brierBy = {} as Record<ForecastModelId | 'blend', number | null>;
+    for (const m of [...FORECAST_MODELS, 'blend'] as const) {
+      brierBy[m] = brier(forQ.filter((r) => r.model === m));
+    }
+    const byInterval: QuestionCalibration['byInterval'] = {};
+    for (const iv of new Set(blend.map((r) => r.interval))) {
+      const rows = blend.filter((r) => r.interval === iv);
+      byInterval[iv] = { n: rows.length, brier: brier(rows) };
+    }
+    questions[q] = {
+      n: blend.length,
+      baseRate: blend.length ? blend.reduce((s, r) => s + r.y, 0) / blend.length : null,
+      baseBrier: baseRateBrier(blend),
+      brier: brierBy,
+      byInterval,
+      reliability: reliability(blend),
+    };
+  }
+  return { createdAt, symbols: [...symbols], records: records.length, questions };
+}
+
+export interface HarnessRun {
+  bars: readonly Candle[];
+  interval: CandleInterval;
+  horizons: readonly number[];
+  origins: number;
+  fitBars: number;
+  paths: number;
+  seed: number;
+}
+
+/**
+ * Backtest one symbol on one interval. Origins are spaced at least one horizon apart, from the
+ * end of the history backwards. At origin i, the models see bars[i − fitBars + 1 … i] only; the
+ * levels sit at ±k·σ_h (k drawn from FORECAST_CALIBRATION.levelSigmas); the outcome is read from
+ * bars i + 1 … i + H.
+ */
+export function calibrationRecords(run: HarnessRun): CalibrationRecord[] {
+  const { bars, interval } = run;
+  const intervalMs = INTERVAL_SECONDS[interval] * 1000;
+  const rand = seededRandom(run.seed);
+  const out: CalibrationRecord[] = [];
+  const maxH = Math.max(...run.horizons);
+  let i = bars.length - 1 - maxH;
+  let count = 0;
+  while (count < run.origins && i - run.fitBars + 1 >= 0) {
+    const H = run.horizons[count % run.horizons.length]!;
+    const window = bars.slice(i - run.fitBars + 1, i + 1);
+    const spot = window[window.length - 1]!.close;
+    const nowMs = window[window.length - 1]!.ts + intervalMs;
+    const sigmas = FORECAST_CALIBRATION.levelSigmas;
+    const pick = () => sigmas[Math.floor(rand() * sigmas.length)]!;
+    // A first lean run sizes the levels from σ_h.
+    const probe = forecast({
+      bars: window,
+      interval,
+      request: { question: 'q2', lower: spot * 0.5, upper: spot * 2, horizonMs: H * intervalMs },
+      nowMs,
+      paths: 1,
+      seed: run.seed + count,
+      lean: true,
+    });
+    if (probe.ok) {
+      const sh = probe.result.inputs.sigmaHorizon;
+      const lower = spot * Math.exp(-pick() * sh);
+      const upper = spot * Math.exp(pick() * sh);
+      const res = forecast({
+        bars: window,
+        interval,
+        request: { question: 'q1', lower, upper, horizonMs: H * intervalMs },
+        nowMs,
+        paths: run.paths,
+        seed: run.seed + 1000 + count,
+        lean: true,
+      });
+      if (res.ok) {
+        const scan = scanWindow(bars, i, H, lower, upper);
+        const outcome: ForecastOutcome = {
+          first: scan.first,
+          firstMs: null,
+          touchedLower: scan.touchLowerStep >= 0,
+          touchedUpper: scan.touchUpperStep >= 0,
+          touchLowerMs: null,
+          touchUpperMs: null,
+          terminal: bars[i + H]!.close,
+          final: true,
+        };
+        // Q3 alternates between the lower and the upper level as its target.
+        const q3Target = count % 2 === 0 ? { lower, upper: null } : { lower: null, upper };
+        const entries: { model: ForecastModelId | 'blend'; s: ModelSummary }[] = [
+          { model: 'blend', s: res.result.blend },
+          ...res.result.models
+            .filter((m) => m.summary && m.weight > 0)
+            .map((m) => ({ model: m.id, s: m.summary! })),
+        ];
+        for (const q of FORECAST_QUESTIONS) {
+          const req = q === 'q3' ? q3Target : { lower, upper };
+          const y = headlineOutcome(q, req, outcome);
+          if (y === null) continue;
+          for (const e of entries) {
+            out.push({ question: q, model: e.model, interval, p: headlineOf(q, req, e.s), y });
+          }
+        }
+      }
+    }
+    count++;
+    i -= Math.max(H, maxH);
+  }
+  return out;
+}

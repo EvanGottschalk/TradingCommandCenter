@@ -6,3 +6,4 @@ export * from './technical';
 export * from './scoring';
 export * from './risk';
 export * from './news';
+export * from './forecast';

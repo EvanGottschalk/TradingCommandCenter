@@ -10,6 +10,8 @@ import { BreadthBody } from './bodies/BreadthBody';
 import { CorrelationMatrixBody } from './bodies/CorrelationMatrixBody';
 import { DerivativesBody } from './bodies/DerivativesBody';
 import { EconomicCalendarBody } from './bodies/EconomicCalendarBody';
+import { ForecastBody } from './bodies/ForecastBody';
+import { ForecastJournalBody } from './bodies/ForecastJournalBody';
 import { FundamentalSentimentBody } from './bodies/FundamentalSentimentBody';
 import { GroupHeatmapBody } from './bodies/GroupHeatmapBody';
 import { MarketPulseBody } from './bodies/MarketPulseBody';
@@ -41,6 +43,8 @@ export const PANEL_BODIES: Partial<Record<PanelTypeId, ComponentType<PanelBodyPr
   fundamentalSentiment: FundamentalSentimentBody,
   economicCalendar: EconomicCalendarBody,
   alertsSurgeLog: AlertsSurgeLogBody,
+  forecast: ForecastBody,
+  forecastJournal: ForecastJournalBody,
 };
 
 /** Renders the body registered for the panel's type (or the placeholder). */

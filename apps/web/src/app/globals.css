@@ -136,6 +136,11 @@ body .dockview-theme-dark .dv-groupview.dv-active-group {
   color: var(--tcc-color-background);
 }
 
+/* Clickable table rows (Forecast Journal) */
+.tcc-row:hover {
+  background: var(--tcc-color-surface-hover);
+}
+
 /* Left rail */
 .tcc-rail-item {
   color: var(--tcc-color-text-muted);

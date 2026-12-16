@@ -99,6 +99,33 @@ export const RISK_UI = {
   matrixMinMixPct: 12, // Color strength (%) of a cell just off zero
 } as const;
 
+// Forecast and Forecast Journal panels (Phase 7; Plans/5 §5).
+export const FORECAST_UI = {
+  /** A new Forecast panel's question (levels as % distances from the price, so any asset works). */
+  defaults: {
+    question: 'q1',
+    levelMode: 'percent',
+    lower: '3',
+    upper: '3',
+    target: '-3', // Q3: signed (below the price when negative)
+    horizonValue: '24',
+    horizonUnit: 'h',
+  } as const,
+  inputDebounceMs: 500, // Inputs are applied (and saved) after typing pauses this long
+  /** %/ATR levels are converted at the price captured when inputs change and refreshed this often. */
+  anchorRefreshMs: 60_000,
+  /** Size steps: below `medium` only the headline; from `large` the charts. */
+  medium: { width: 360, height: 300 },
+  large: { width: 620, height: 520 },
+  fanHeight: 200,
+  histogramHeight: 110,
+  reliabilitySize: 150,
+  calibrationPollMs: 10 * 60_000,
+  journalRowsShown: 200,
+  /** Journal: minimum resolved entries before your reliability chart is drawn. */
+  journalReliabilityFrom: 5,
+} as const;
+
 // News Feed, Fundamental Sentiment, Economic Calendar and Alerts / Surge Log panels (Phase 6).
 export const NEWS_UI = {
   pollMs: 15_000, // /api/news is polled this often while a news panel is visible

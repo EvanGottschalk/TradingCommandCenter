@@ -22,6 +22,8 @@ export interface HealthReport {
   scores?: Record<string, unknown>;
   /** Surge watch: bellwether → latest z-score and whether a surge is active. */
   surge?: Record<string, unknown>;
+  /** Forecast journal resolver: last run and entries resolved since start (null without a DB). */
+  forecastJournal?: { lastRun: number | null; resolved: number } | null;
 }
 
 /** Overall status: ok only if every dependency is ok; down if any check failed; otherwise degraded. */

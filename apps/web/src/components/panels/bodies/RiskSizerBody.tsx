@@ -17,7 +17,9 @@ import { SIZER, type StopMode, type TradeSide } from '@tcc/config/risk';
 import { THEME } from '@tcc/config/theme';
 import { INTERVAL_LABELS, INTERVAL_SECONDS } from '@tcc/config/timeframes';
 import { RISK_UI, SCORE_UI, TECHNICAL_PANEL } from '@tcc/config/ui_config';
-import { NUMBER_TEXT, RISK_TEXT } from '@tcc/config/ui_text';
+import { FORECAST_TEXT, NUMBER_TEXT, RISK_TEXT } from '@tcc/config/ui_text';
+import type { LinkColorId } from '@tcc/config/link_colors';
+import { forecastsFor, useForecastLinks } from '@/lib/forecast/links';
 import { useCandleFeed } from '@/lib/market/candle-feed';
 import { formatNumber, formatPrice, formatVolume, priceDecimals } from '@/lib/market/format';
 import { useRiskReport, type RiskData } from '@/lib/risk/api';
@@ -81,6 +83,7 @@ export function RiskSizerBody({ panelId, params }: PanelBodyProps) {
         wide={width >= SCORE_UI.compactWidth}
         panelId={panelId}
         settings={params.settings}
+        linkColor={params.linkColor}
       />
     );
   }
@@ -101,12 +104,14 @@ function Report({
   wide,
   panelId,
   settings,
+  linkColor,
 }: {
   data: RiskData;
   livePrice: number;
   wide: boolean;
   panelId: string;
   settings: Record<string, unknown>;
+  linkColor: LinkColorId | null;
 }) {
   const r = data.report;
   const iv = INTERVAL_LABELS[data.interval];
@@ -158,7 +163,14 @@ function Report({
         />
       </div>
 
-      <Sizer data={data} livePrice={livePrice} wide={wide} panelId={panelId} settings={settings} />
+      <Sizer
+        data={data}
+        livePrice={livePrice}
+        wide={wide}
+        panelId={panelId}
+        settings={settings}
+        linkColor={linkColor}
+      />
 
       <SectionTitle
         right={
@@ -352,14 +364,19 @@ function Sizer({
   wide,
   panelId,
   settings,
+  linkColor,
 }: {
   data: RiskData;
   livePrice: number;
   wide: boolean;
   panelId: string;
   settings: Record<string, unknown>;
+  linkColor: LinkColorId | null;
 }) {
   const api = useWorkspaceStore((s) => s.api);
+  // A linked Forecast panel's price range at its horizon, offered as a stop.
+  const published = useForecastLinks((s) => s.published);
+  const forecastStops = forecastsFor(published, linkColor, data.symbol).find((f) => f.stops)?.stops;
   const [form, setForm] = useState<SizerForm>(() => formFrom(settings));
   const [formFor, setFormFor] = useState(data.symbol);
   if (formFor !== data.symbol) {
@@ -421,6 +438,19 @@ function Sizer({
     if (result.stopBeyondLiquidation) warnings.push(RISK_TEXT.warnings.stopBeyondLiquidation);
     if (result.exceedsAccount) warnings.push(RISK_TEXT.warnings.exceedsAccount);
   }
+
+  // Forecast stop for this side: the horizon's low percentile for a long, high for a short.
+  const forecastStop = forecastStops
+    ? (() => {
+        const long = form.side === 'long';
+        const price = long ? forecastStops.low : forecastStops.high;
+        return {
+          price,
+          text: price.toFixed(priceDecimals(price)),
+          q: Math.round((long ? forecastStops.lowQ : forecastStops.highQ) * 100),
+        };
+      })()
+    : null;
 
   return (
     <>
@@ -507,6 +537,22 @@ function Sizer({
           <NumInput value={form.leverage} onChange={(lev) => update({ leverage: lev })} />
         </Field>
       </div>
+      {forecastStop && (
+        <div
+          className="mt-2 flex flex-wrap items-center gap-2"
+          style={{ color: themeColor('textMuted') }}
+          title={FORECAST_TEXT.sizerStopTitle}
+        >
+          <span>{FORECAST_TEXT.sizerStop(formatPrice(forecastStop.price), forecastStop.q)}</span>
+          <button
+            type="button"
+            className="tcc-button rounded px-2 py-0.5"
+            onClick={() => update({ stopMode: 'price', stopPrice: forecastStop.text })}
+          >
+            {FORECAST_TEXT.useAsStop}
+          </button>
+        </div>
+      )}
 
       {result.ok && (
         <div

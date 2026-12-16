@@ -211,3 +211,41 @@ export const surgeEvents = pgTable(
   },
   (t) => [index('surge_events_started_idx').on(t.startedAt)],
 );
+
+// ---------------------------------------------------------------------------
+// Forecast Tool (Phase 7; Plans/5 §3–4)
+// ---------------------------------------------------------------------------
+
+/** Saved forecasts; the worker writes the outcome once it's known. */
+export const forecastJournal = pgTable(
+  'forecast_journal',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    symbol: text('symbol').notNull(),
+    question: text('question').notNull(),
+    /** open | resolved */
+    status: text('status').notNull().default('open'),
+    createdAt: createdAt(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    /** Request, inputs and the forecast's answer (journal entry body). */
+    data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+    /** Core ForecastOutcome plus the headline result. */
+    outcome: jsonb('outcome').$type<Record<string, unknown>>(),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+  },
+  (t) => [
+    index('forecast_journal_user_idx').on(t.userId, t.createdAt),
+    index('forecast_journal_status_idx').on(t.status),
+  ],
+);
+
+/** Backtest calibration reports (`npm run report:forecast`); the newest is shown in the UI. */
+export const forecastCalibrations = pgTable('forecast_calibrations', {
+  id: serial('id').primaryKey(),
+  createdAt: createdAt(),
+  /** Core CalibrationReport. */
+  data: jsonb('data').$type<Record<string, unknown>>().notNull(),
+});

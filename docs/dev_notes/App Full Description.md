@@ -65,7 +65,7 @@ Market Pulse, Group Heatmap, Watchlist / Screener, Price Chart, Technical Sentim
 | Scores and groups | **Built** (Phase 4: asset/group/market scores on all timeframes, group editor, Market Pulse, Group Heatmap, Screener, Scorecard, Breadth, Derivatives; crypto live, US stocks once Alpaca keys are added) |
 | Risk tools | **Built** (Phase 5: GARCH volatility and expected move, VaR/CVaR three ways, beta/correlation, performance stats, position sizer with liquidation check, Correlation Matrix; crypto live, US stocks once Alpaca keys are added) |
 | News, sentiment, Surge Mode | **Built** (Phase 6: 10 news sources, story clustering and impact scores, the FA component in every score, crypto bellwether surge detection with Event Cards, economic calendar; LLM scoring once an Anthropic API key is added, US stock bellwethers once Alpaca keys are added) |
-| Forecast Tool | Planned, Phase 7 |
+| Forecast Tool | **Built** (Phase 7: four questions over 15 minutes to 30 days, four blended models with a confidence label, a calibration report showing the blend beats the base rate on every question, levels drawn on linked charts and picked from them, a stop suggestion for the sizer, and a journal that scores saved forecasts automatically) |
 | Trade and Automation sections | Future (see `App Future Features To-do List.md`) |
 
 TCC provides analysis and probabilities, not financial advice.

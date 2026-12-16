@@ -1,6 +1,6 @@
 # 1 - Initial Development Plan
 
-**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 complete (2026-12-14); Phase 3 complete (2026-12-14); Phase 4 complete (2026-12-14); Phase 5 complete (2026-12-14); Phase 6 complete (2026-12-14); Phase 7 next. See §15 for the progress log.
+**Status:** In progress. Phase 0 complete (2026-12-09); Phase 1 complete (2026-12-12); Phase 2 complete (2026-12-14); Phase 3 complete (2026-12-14); Phase 4 complete (2026-12-14); Phase 5 complete (2026-12-14); Phase 6 complete (2026-12-14); Phase 7 complete (2026-12-15); Phase 8 next. See §15 for the progress log.
 **Date:** 2026-12-08
 **Scope:** App foundation, the **Analysis** section (built as an Adobe Premiere Pro–style modular panel system), and the **Forecast Tool**, which is a *panel type* rather than its own section (see `App Initial Description.md`). Trade execution and automation are out of scope for this plan, but the architecture leaves room for them (see §9).
 
@@ -658,3 +658,26 @@ Details: `Features/6 - News & Surge Mode.md`; design: `Plans/4 - Phase 6 News & 
 - The simulation plants a labelled cause story, so attribution is checked against a known answer. Planted stories are never saved or scored.
 - Kind weights were added after the live run: search-only stories ×0.35, price recaps ×0.3. Without them, the market FA swung to 28 during a surge.
 - LLM untested live (no key); equity bellwethers untested (no Alpaca keys).
+
+### Phase 7: Forecast Tool (complete, 2026-12-15)
+
+Details: `Features/7 - Forecast Tool.md`; design: `Plans/5 - Phase 7 Forecast Tool Design.md`.
+
+**Delivered:**
+- One engine for Q1–Q4 (first hit, terminal, touch, time to touch) over 15m–30d horizons. Four models: closed-form (Brownian motion on the GARCH variance clock, with image series), Monte Carlo (GARCH, Student-t, time-of-day seasonality, Brownian-bridge crossings), FHS (bootstrapped residuals) and analogs (ATR-scaled levels, real highs and lows replayed).
+- A weighted blend with a model-agreement confidence label.
+- `/api/forecast` (60s cache). Calibration harness: `npm run report:forecast` produces Brier, base rate and reliability per question and interval, saved and served at `/api/forecast/calibration`.
+- **Forecast** panel: question builder in Price, % or ATR mode; results adapt to the panel size (headline → model table → fan, histogram, inputs, reliability). Levels are drawn on linked Price Charts, *Pick* sets a level from a chart click, and the horizon's 5% / 95% price is offered to a linked Sizer as a stop.
+- **Forecast Journal**: entries saved to the DB and resolved by the worker every 5 minutes (early when the answer is known). Shows your Brier vs the model's backtest, and reopens an entry in the Forecast panel.
+- Migration `0010` (`forecast_journal`, `forecast_calibrations`). The Forecasting workspace is live.
+
+**Verified (done-when: "Q1–Q4 return answers in under ~3s; calibration report generated; Forecasting workspace live"):**
+- `npm run check`: 218 tests (19 forecast tests). Lint and Prettier pass.
+- Live (Docker + worker): Q1–Q4 for BTC and ETH answered in **0.22–0.85s**. The calibration report covered 1,200 questions on BTC, ETH and SOL in 105s; the blend beat the base rate on all four questions (Q1 0.128 vs 0.156, Q2 0.084 vs 0.093, Q3 0.215 vs 0.236, Q4 0.215 vs 0.244).
+- A journal Q4 entry resolved early on a touch.
+- In Chrome, the Forecasting workspace was live: all layouts, chart levels, Pick, *Use as stop*, *Save to journal* and reopening worked.
+
+**Changes from the plan:**
+- Forecasts compute in the web server, not a worker queue: they are fast enough.
+- Q3 and Q4 under-forecast touches at low probabilities. This is an open item; the weights were not tuned on one report.
+- Equities untested live (no Alpaca keys).

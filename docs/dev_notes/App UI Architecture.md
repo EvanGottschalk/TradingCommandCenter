@@ -1,6 +1,6 @@
 # App UI Architecture
 
-**Last updated:** 2026-12-14 (end of Phase 6)
+**Last updated:** 2026-12-15 (end of Phase 7)
 
 How each part of the TCC interface connects to the others. Built parts are marked **[built]**; everything else is **[planned]** with its phase. Full panel-system details: `Features/1 - Panel & Workspace System.md`.
 
@@ -8,7 +8,7 @@ How each part of the TCC interface connects to the others. Built parts are marke
 
 ## 1. Current state [built, Phase 1]
 
-The structure in §2 is built: `/` redirects to `/analysis`; the shell, top bar, Workspace/Window menus, Ctrl+K palette, Keyboard Shortcuts editor, dockview workspace, link colors and the six built-in workspaces all work. The **Price Chart** panel is live (Phase 2: candles, volume, interval switcher, live badge; Phase 3: *Indicators* menu with overlays and panes). The **Technical Sentiment** panel shows indicator readings (Phase 3) plus the TA score and a group/market view (Phase 4). The Phase 4 score panels are live: **Market Pulse, Group Heatmap, Watchlist / Screener, Scorecard, Breadth, Derivatives**, plus the **group editor** dialog (see `Features/4 - Scores & Groups.md`). Score colors use a diverging scale (bearish ↔ gray `scoreNeutral` ↔ bullish) with the number always shown; charts have hover tooltips and never two y-axes. The Phase 5 risk panels are live: **Risk / Position Sizer** and **Correlation Matrix** (see `Features/5 - Risk Toolkit.md`). The Correlation Matrix uses its own diverging scale (blue `corrNegative` ↔ gray ↔ orange `corrPositive`), not the bullish/bearish colors. The Phase 6 news panels are live: **News Feed** (with pinned Event Cards), **Fundamental Sentiment**, **Economic Calendar** and **Alerts / Surge Log**, so the News Desk workspace is fully live (see `Features/6 - News & Surge Mode.md`). Impact chips use the same bearish/bullish colors as scores; simulated surges carry a *Simulated* tag. The forecast panel bodies remain placeholders until Phase 7. `/settings` holds the shortcut editor, *Asset groups* (opens the group editor) and "Reset all workspaces". 404 and error pages are unchanged from Phase 0.
+The structure in §2 is built: `/` redirects to `/analysis`; the shell, top bar, Workspace/Window menus, Ctrl+K palette, Keyboard Shortcuts editor, dockview workspace, link colors and the six built-in workspaces all work. The **Price Chart** panel is live (Phase 2: candles, volume, interval switcher, live badge; Phase 3: *Indicators* menu with overlays and panes). The **Technical Sentiment** panel shows indicator readings (Phase 3) plus the TA score and a group/market view (Phase 4). The Phase 4 score panels are live: **Market Pulse, Group Heatmap, Watchlist / Screener, Scorecard, Breadth, Derivatives**, plus the **group editor** dialog (see `Features/4 - Scores & Groups.md`). Score colors use a diverging scale (bearish ↔ gray `scoreNeutral` ↔ bullish) with the number always shown; charts have hover tooltips and never two y-axes. The Phase 5 risk panels are live: **Risk / Position Sizer** and **Correlation Matrix** (see `Features/5 - Risk Toolkit.md`). The Correlation Matrix uses its own diverging scale (blue `corrNegative` ↔ gray ↔ orange `corrPositive`), not the bullish/bearish colors. The Phase 6 news panels are live: **News Feed** (with pinned Event Cards), **Fundamental Sentiment**, **Economic Calendar** and **Alerts / Surge Log**, so the News Desk workspace is fully live (see `Features/6 - News & Surge Mode.md`). Impact chips use the same bearish/bullish colors as scores; simulated surges carry a *Simulated* tag. The Phase 7 forecast panels are live: **Forecast** (Q1–Q4 builder; results adapt to panel size, up to a price-path fan, hit-time histogram and reliability diagram when large) and **Forecast Journal**, so the Forecasting workspace is fully live (see `Features/7 - Forecast Tool.md`). Forecast levels are dashed price lines on linked charts (X bearish red, Y bullish green, a single target in the accent color). Every panel type now has a real body. `/settings` holds the shortcut editor, *Asset groups* (opens the group editor) and "Reset all workspaces". 404 and error pages are unchanged from Phase 0.
 
 ## 2. Structure [built, Phase 1]
 
@@ -56,8 +56,8 @@ There is **no Forecast section**. Forecasting is done in the **Forecast** and **
 | From | To | What flows |
 |---|---|---|
 | Forecast | Price Chart (same color) | Forecast levels X/Y drawn on the chart |
-| Price Chart | Forecast (same color) | Clicking a level (S/R, VWAP, pivot) fills a forecast level |
-| Forecast | Risk / Sizer (same color) | Expected move / distribution for stop placement |
+| Price Chart | Forecast (same color) | After *Pick* in the Forecast panel, clicking a price on the chart fills that forecast level *(snapping to S/R, VWAP or pivots: future)* |
+| Forecast | Risk / Sizer (same color) | The horizon's 5% / 95% price, with *Use as stop* |
 | News Feed (Event Card) | Alerts / Surge Log | Surge events are logged |
 | Forecast | Forecast Journal | *Save to Journal* |
 | Forecast Journal | Forecast | Reopen a saved forecast |

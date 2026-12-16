@@ -39,3 +39,11 @@ Ideas and features deliberately left out of the current plan (`Plans/1 - Initial
 - Embedding-based clustering to merge paraphrases that title-token Jaccard misses.
 - More bellwethers (VIX, the dollar, yields) once equity data is available; test SPY/QQQ live with Alpaca keys.
 - Retention / archive for `news_items` beyond 72h, to backtest the news component.
+
+## Forecast Tool
+- Fix low-probability touch under-forecasting in Q3/Q4 (first calibration: forecasts of 10–20% touched 36–49% of the time): a higher analog weight for touch questions, fatter tails, or isotonic recalibration from the report.
+- Run simulations in a worker thread (or the worker) if forecast load grows; today they run in the web route in under 1s.
+- *Pick* snapping to nearby S/R, VWAP and pivot levels.
+- Journal Brier per question and per asset; forecast alerts (notify when a level is touched or a probability crosses a threshold).
+- Test equities live (sessions, gaps) once Alpaca keys are added.
+- Schedule the calibration report (e.g. weekly) and keep a history to watch drift.

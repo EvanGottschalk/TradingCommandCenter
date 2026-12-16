@@ -71,6 +71,13 @@
       "when": 1797301916868,
       "tag": "0009_news_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797329225311,
+      "tag": "0010_groovy_absorbing_man",
+      "breakpoints": true
     }
   ]
 }

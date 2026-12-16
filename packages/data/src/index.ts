@@ -9,3 +9,5 @@ export * from './risk-engine';
 export * from './derivatives/okx';
 export * from './news/store';
 export * from './news/feeds';
+export * from './forecast/store';
+export * from './forecast/engine';

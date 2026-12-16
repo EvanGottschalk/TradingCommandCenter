@@ -9,6 +9,7 @@ import {
   ColorType,
   CrosshairMode,
   HistogramSeries,
+  LineStyle,
   TickMarkType,
   createChart,
   type CandlestickData,
@@ -31,7 +32,8 @@ import { THEME } from '@tcc/config/theme';
 import { CANDLE_INTERVALS, INTERVAL_LABELS, INTERVAL_SECONDS } from '@tcc/config/timeframes';
 import { API_ERROR_CODES } from '@tcc/config/api_routes';
 import { MENUS, PRICE_CHART } from '@tcc/config/ui_config';
-import { CHART_INDICATOR_TEXT, PRICE_CHART_TEXT } from '@tcc/config/ui_text';
+import { CHART_INDICATOR_TEXT, FORECAST_TEXT, PRICE_CHART_TEXT } from '@tcc/config/ui_text';
+import { forecastsFor, useForecastLinks, type LevelSlot } from '@/lib/forecast/links';
 import { openCandleFeed } from '@/lib/market/candle-feed';
 import { ChartPlots } from '@/lib/market/chart-plots';
 import { HistoryError } from '@/lib/market/history';
@@ -111,6 +113,13 @@ const STATUS_COLOR: Record<LiveStatus, string> = {
   connecting: C.warning,
   offline: C.textFaint,
 };
+/** Forecast levels from linked Forecast panels (Plans/5 §5). */
+const LEVEL_COLOR: Record<LevelSlot, string> = {
+  lower: C.bearish,
+  upper: C.bullish,
+  target: C.accent,
+};
+
 const STATUS_TEXT: Record<LiveStatus, string> = {
   live: PRICE_CHART_TEXT.live,
   connecting: PRICE_CHART_TEXT.connecting,
@@ -209,6 +218,47 @@ export function PriceChartBody({ panelId, params }: PanelBodyProps) {
       chartRef.current = null;
     };
   }, []);
+
+  // Levels of Forecast panels on this chart's link color and asset, drawn as price lines.
+  const published = useForecastLinks((s) => s.published);
+  const pick = useForecastLinks((s) => s.pick);
+  const linkColor = params.linkColor;
+  const linked = useMemo(
+    () => forecastsFor(published, linkColor, symbol),
+    [published, linkColor, symbol],
+  );
+  useEffect(() => {
+    const refs = chartRef.current;
+    if (!refs) return;
+    const lines = linked.flatMap((f) =>
+      f.levels.map((l) =>
+        refs.candles.createPriceLine({
+          price: l.price,
+          color: LEVEL_COLOR[l.slot],
+          lineWidth: 1,
+          lineStyle: LineStyle.Dashed,
+          axisLabelVisible: true,
+          title: FORECAST_TEXT.levelTag[l.slot] ?? '',
+        }),
+      ),
+    );
+    return () => lines.forEach((line) => refs.candles.removePriceLine(line));
+  }, [linked]);
+
+  // While a linked Forecast panel is picking a level, a click here sends the clicked price.
+  const picking = !!pick && !!linkColor && pick.color === linkColor && pick.symbol === symbol;
+  useEffect(() => {
+    const refs = chartRef.current;
+    if (!refs || !picking) return;
+    const onClick = (p: MouseEventParams) => {
+      if (!p.point) return;
+      const price = refs.candles.coordinateToPrice(p.point.y);
+      if (price !== null && Number.isFinite(price) && price > 0)
+        useForecastLinks.getState().deliver(price);
+    };
+    refs.chart.subscribeClick(onClick);
+    return () => refs.chart.unsubscribeClick(onClick);
+  }, [picking]);
 
   // = / - / \ (Premiere Timeline zoom keys) arrive as panel commands.
   useEffect(() => {
@@ -444,8 +494,21 @@ export function PriceChartBody({ panelId, params }: PanelBodyProps) {
         </span>
       </div>
 
-      <div className="relative min-h-0 flex-1">
+      <div className={`relative min-h-0 flex-1 ${picking ? 'cursor-crosshair' : ''}`}>
         <div ref={hostRef} className="absolute inset-0" />
+        {picking && (
+          <div
+            className="pointer-events-none absolute top-2 left-1/2 z-10 -translate-x-1/2 rounded border px-2 py-0.5 text-[11px]"
+            style={{
+              background: themeColor('surfaceRaised'),
+              borderColor: themeColor('accent'),
+              color: themeColor('accent'),
+              fontFamily: themeFont('data'),
+            }}
+          >
+            {FORECAST_TEXT.picking}
+          </div>
+        )}
         {!current && (
           <Overlay>
             <span style={{ color: themeColor('textMuted') }}>{PRICE_CHART_TEXT.loading}</span>

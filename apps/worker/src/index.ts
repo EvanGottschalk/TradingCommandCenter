@@ -10,6 +10,7 @@ import {
 import { findFreePort } from '@tcc/node-utils';
 import { env } from './env';
 import { checkDatabase, checkRedis, summarizeHealth, type HealthReport } from './health';
+import { ForecastJournalService } from './forecast/journal-service';
 import { LiveMarketService } from './market/service';
 import { NewsService } from './news/service';
 import { SurgeService } from './news/surge-service';
@@ -45,6 +46,10 @@ if (live && scores && news && surge) {
     .finally(() => scores.start());
 } else console.log('[worker] REDIS_URL not set; live market data, news and scores disabled');
 
+// Saved forecasts are resolved from candles (needs the database, not Redis).
+const journal = db ? new ForecastJournalService({ db, market }) : null;
+journal?.start();
+
 const devEndpoints = SURGE.devEndpoint && env.NODE_ENV !== 'production';
 
 async function buildHealthReport(): Promise<HealthReport> {
@@ -61,6 +66,7 @@ async function buildHealthReport(): Promise<HealthReport> {
     feeds: live?.feedStatus() ?? {},
     scores: scores?.report() ?? {},
     surge: surge?.report() ?? {},
+    forecastJournal: journal?.report() ?? null,
   };
 }
 
@@ -127,6 +133,7 @@ function shutdown(signal: string) {
   console.log(`[worker] ${signal} received, shutting down`);
   void Promise.allSettled([
     live?.stop(),
+    journal?.stop(),
     scores?.stop(),
     surge?.stop(),
     news?.stop(),

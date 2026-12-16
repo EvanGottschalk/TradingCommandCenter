@@ -14,6 +14,9 @@ export const API_ROUTES = {
   correlation: '/api/correlation', // GET ?group=<id> (or none for the market)&timeframe=&window=
   news: '/api/news', // GET → news feed (clusters, surges, sources) from the worker via Redis
   calendar: '/api/calendar', // GET → this week's economic calendar
+  forecast: '/api/forecast', // GET ?symbol=&q=&lower=&upper=&horizonH= → Q1–Q4 forecast
+  forecastJournal: '/api/forecast/journal', // GET list · POST save · DELETE ?id=
+  forecastCalibration: '/api/forecast/calibration', // GET → newest backtest calibration report
 } as const;
 
 // Error bodies returned by the API routes. `code` lets the client pick UI text.
@@ -28,6 +31,10 @@ export const API_ERRORS = {
   notCrypto: 'derivatives data is only available for crypto assets',
   noPerp: 'no perpetual futures market for this asset',
   insufficientData: 'not enough price history',
+  forecastLevels: 'levels are on the wrong side of the price for this question',
+  forecastHorizon: 'horizon out of range',
+  forecastNoSession: 'the market has no trading session within the horizon',
+  notFound: 'not found',
 } as const;
 
 // Machine-readable error codes in API error bodies.
@@ -40,6 +47,10 @@ export const API_ERROR_CODES = {
   database: 'database',
   insufficientData: 'insufficientData',
   groupNotFound: 'groupNotFound',
+  levels: 'levels',
+  horizon: 'horizon',
+  noSession: 'noSession',
+  notFound: 'notFound',
 } as const;
 
 /** /api/scores status: why there is no snapshot for a timeframe. */
