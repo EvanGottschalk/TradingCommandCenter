@@ -734,3 +734,22 @@ Details: `Features/8 - Observability & Performance.md`; design and all measureme
   - the palette running *Show STRESS*;
   - the `ttl-cache` eviction bug;
   - tied probabilities in the new isotonic fit (caught by its test).
+
+### Follow-up: Forecast accuracy (Plan 7, 2026-12-17)
+
+Design and all results: `Plans/7 - Forecast Accuracy Design.md`.
+
+**Delivered:**
+- The calibration harness grew 7×: 8 symbols and per-horizon origin spacing, for 2,096 questions per question type.
+- `npm run experiment:forecast`: a time holdout, offline re-blending, paired cluster-bootstrap Brier intervals, and a decision rule fixed before the run.
+- A range adjustment (κ), built behind a config switch.
+- The daily calibration report runs in a worker child process, with retention (60 reports).
+- Report history in `/api/forecast/calibration` and a *Backtest history* table in the Journal panel.
+
+**Result:**
+- The blend beats the base rate on all four questions on the holdout. The "Q3 worse than base" seen in Phase 8 was small-sample noise.
+- No candidate passed the rule:
+  - κ had no measurable effect (κ is about 1.0–1.2 on these assets);
+  - touch weights gave −0.002, which is not significant;
+  - isotonic recalibration made the holdout significantly worse.
+- Forecasts are unchanged.

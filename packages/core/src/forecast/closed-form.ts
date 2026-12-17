@@ -43,17 +43,35 @@ export interface ClosedFormInput {
   stepVariance: readonly number[];
   /** Drift per bar (log). */
   drift: number;
+  /**
+   * Range ratio κ (Plans/7 §4.1). The path here is continuous, so extra intrabar reach is
+   * modelled as levels sitting closer for touches and first exits:
+   *   δ = (√κ − 1) · √(π/8) · σ_bar   (√(π/8) σ = expected maximum of a one-bar Brownian bridge).
+   * Terminal probabilities use the real levels. Default 1 (no shift).
+   */
+  touchScale?: number;
 }
 
-export function closedFormModel({ lo, up, stepVariance, drift }: ClosedFormInput): ModelResult {
+export function closedFormModel({
+  lo,
+  up,
+  stepVariance,
+  drift,
+  touchScale = 1,
+}: ClosedFormInput): ModelResult {
   const H = stepVariance.length;
   const V: number[] = [];
   let acc = 0;
   for (const v of stepVariance) V.push((acc += v));
   const total = V[H - 1] ?? 0;
   const m = total > 0 ? (drift * H) / total : 0;
-  const a = lo === null ? null : -lo; // Distance down to the lower level
-  const b = up;
+  const delta =
+    touchScale > 1 && H > 0
+      ? (Math.sqrt(touchScale) - 1) * Math.sqrt(Math.PI / 8) * Math.sqrt(total / H)
+      : 0;
+  // Distances to the levels for touches (≤ 0 means already touched).
+  const a = lo === null ? null : -lo - delta; // Down to the lower level
+  const b = up === null ? null : up - delta;
 
   const touchLowerCdf = V.map((v) => (a === null ? 0 : touchProbability(a, -m, v)));
   const touchUpperCdf = V.map((v) => (b === null ? 0 : touchProbability(b, m, v)));
@@ -74,6 +92,10 @@ export function closedFormModel({ lo, up, stepVariance, drift }: ClosedFormInput
         firstLowerCdf[k]! /= sum;
       }
     }
+  } else if (a !== null && b !== null && a <= 0 && b <= 0) {
+    // Both levels within reach at once (only after a range shift): split the first exit.
+    firstLowerCdf = V.map(() => 0.5);
+    firstUpperCdf = V.map(() => 0.5);
   } else {
     // One level (or a level already crossed): first exit = touch of that level.
     firstLowerCdf = b !== null && b <= 0 ? V.map(() => 0) : touchLowerCdf.slice();

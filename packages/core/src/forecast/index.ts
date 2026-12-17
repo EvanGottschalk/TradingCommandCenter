@@ -12,3 +12,4 @@ export * from './analog';
 export * from './blend';
 export * from './forecast';
 export * from './calibration';
+export * from './experiment';

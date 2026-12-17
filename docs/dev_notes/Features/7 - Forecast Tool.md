@@ -2,6 +2,14 @@
 
 **Status:** Built in Phase 7 (2026-12-15). Design: `Plans/5 - Phase 7 Forecast Tool Design.md`. Phase 8 (2026-12-16): polling moved to the shared poll hub (`refreshPoll` after journal saves and deletes); the calibration report now ends with a fit/holdout **recalibration experiment** (isotonic map; it did not help, so production forecasts are not recalibrated; see `Plans/6` §8.4).
 
+Plan 7 (2026-12-17, forecast accuracy):
+- The harness grew to 8 symbols with per-horizon origin spacing: **2,096 questions per question type**.
+- New `npm run experiment:forecast` judges model changes with paired, cluster-bootstrapped Brier differences on a time holdout.
+- A **range adjustment (κ)** is built but off (`FORECAST.rangeAdjust.enabled`).
+- The worker runs the calibration report **daily in a child process**.
+- The Journal panel shows a **Backtest history** table.
+- No model change passed the decision rule, so forecasts are unchanged. See `Plans/7 - Forecast Accuracy Design.md` §8.
+
 ---
 
 ## 1. What it is
@@ -77,10 +85,35 @@ Two panels, both in the **Forecasting** workspace (Alt+Shift+5), together with a
 ```
 npm run report:forecast        # Markdown to stdout, progress to stderr; saves to forecast_calibrations
 ```
-- For BTC, ETH and SOL on 5m, 1h and 4h bars, with three horizons each: 60 origins spaced at least one horizon apart. Each fit uses only the 1,000 bars before its origin.
-- Levels sit at ±k·σ_h, with k drawn from 0.5, 0.75, 1, 1.5 and 2. Q3 alternates its target between lower and upper.
-- Each question is scored by Brier for every model and the blend, against the base rate, by interval, with 10 reliability bins.
-- `/api/forecast/calibration` serves the latest report to both panels.
+- **Coverage:** 8 symbols (BTC, ETH, SOL, XRP, DOGE, ADA, AVAX, LINK) on 5m (10,000 bars), 1h and 4h, with three horizons each.
+  - Each origin steps back by its own horizon, so outcome windows never overlap. That gives about 2,100 questions per question type in about 2.5 minutes.
+  - Each fit uses only the 1,000 bars before its origin.
+- **Levels:** ±k·σ_h, with k drawn from 0.5, 0.75, 1, 1.5 and 2. Q3 alternates its target between lower and upper.
+- **Scoring:** each question is scored by Brier for every model and the blend, against the base rate, by interval, with 10 reliability bins.
+  - Records carry the symbol, origin time, variant and the analog's sample sufficiency, so the blend can be re-weighted offline.
+  - Reports record the forecast settings they ran with.
+- **Schedule (Plan 7):** the worker's `CalibrationScheduler` runs the report in a low-priority **child process**.
+  - It runs once a day, on the first check at or after 04:00 UTC once the newest report is over 20h old, and never two at once. It reports in `/health` as `calibration`.
+  - Only the newest 60 reports are kept.
+- `/api/forecast/calibration` serves the latest report plus the 10 most recent as `history`. The Journal panel shows that history as a *Backtest history* table: blend Brier per question, base rate on hover, red where the model did not beat it.
+
+### Accuracy experiment (`experiment.ts`, `apps/worker/src/scripts/forecast-experiment.ts`, Plan 7)
+```
+npm run experiment:forecast -- --out records.json   # runs the harness with every variant (~6 min)
+npm run experiment:forecast -- --in records.json    # re-analyses saved records in seconds
+```
+- **Split:** the newest 40% of origin times in each interval is the holdout. Choices such as the touch-weight grid use only the rest.
+- **Candidates:**
+  - range adjustment;
+  - touch weights (analog share 0.15–0.6, re-blended offline);
+  - both;
+  - isotonic recalibration.
+- **Comparison:** each candidate is compared with today's blend on the same questions. Δ Brier gets a 90% cluster-bootstrap interval; clusters are (interval, origin time), because symbols at one moment move together.
+- **Decision rule** (`verdict`): Q3 and Q4 both improve, the Q3+Q4 interval lies below 0, and Q1/Q2 are not worse beyond noise.
+- **Range adjustment (κ):** κ = Parkinson ÷ close-to-close variance of the fit window, shrunk and clamped to 1–2.5.
+  - Monte Carlo and FHS scale the bridge-crossing variance by κ. Bridge draws use their own random stream, so the paths are identical with or without κ.
+  - The closed form moves the levels closer by (√κ − 1)·√(π/8)·σ_bar for touches and first exits.
+  - Terminal odds are untouched. It is off (`FORECAST.rangeAdjust.enabled`), because it failed the rule: κ is only about 1.0–1.2 on these assets.
 
 ### Journal (`packages/data/src/forecast/store.ts`, `apps/worker/src/forecast/journal-service.ts`)
 - `forecast_journal` rows hold the request, spot, headline, blend, confidence, times and the panel settings.
@@ -117,18 +150,22 @@ npm run report:forecast        # Markdown to stdout, progress to stderr; saves t
 |---|---|
 | `config/forecast.ts` | Questions, models, level modes; `FORECAST`, `FORECAST_CALIBRATION`, `FORECAST_JOURNAL` |
 | `config/ui_config.ts` (`FORECAST_UI`), `config/ui_text.ts` (`FORECAST_TEXT`, `JOURNAL_TEXT`) | Layout sizes, defaults, text |
-| `packages/core/src/forecast/` | `types`, `time`, `fit`, `closed-form`, `simulate`, `analog`, `blend`, `outcome`, `forecast`, `calibration` |
+| `packages/core/src/forecast/` | `types`, `time`, `fit` (incl. `rangeRatio`), `closed-form`, `simulate`, `analog`, `blend`, `outcome`, `forecast`, `calibration`, `experiment` (Plan 7) |
 | `packages/data/src/forecast/` | `engine` (bars + forecast response), `store` (journal, calibration reports) |
 | `packages/data/drizzle/0010_groovy_absorbing_man.sql` | Migration: `forecast_journal`, `forecast_calibrations` |
 | `apps/worker/src/forecast/journal-service.ts` | Journal resolver (every 5 min; reported in `/health`) |
 | `apps/worker/src/scripts/forecast-calibration.ts` | Calibration report (`npm run report:forecast`) |
+| `apps/worker/src/forecast/calibration-scheduler.ts` | Daily report in a child process (Plan 7) |
+| `apps/worker/src/scripts/forecast-experiment.ts` | Accuracy experiment (`npm run experiment:forecast`) |
 | `apps/web/src/app/api/forecast/` | `route` (forecast), `journal/route` (GET/POST/DELETE), `calibration/route` |
 | `apps/web/src/lib/forecast/` | `api` (`useForecast`, `useCalibration`, `useJournal`), `links` (published levels/stops, Pick) |
 | `apps/web/src/components/forecast/charts.tsx` | Fan chart, histogram, reliability diagram |
 | `apps/web/src/components/panels/bodies/` | `ForecastBody`, `ForecastJournalBody`; level lines and Pick in `PriceChartBody`; forecast stop in `RiskSizerBody` |
 
 ## 7. Open items
-- Q3/Q4 low-probability bins under-forecast touches. Candidates: a higher analog weight for touch questions, a fatter-tailed ν, or isotonic recalibration from the report.
+- Q3/Q4 touch calibration. On the Plan 7 sample (2,096 questions per question type), the blend beats the base rate on all four questions.
+  - Range adjustment, touch weights and isotonic recalibration all failed the decision rule.
+  - Touch weights are the lead to re-test as history grows (Plans/7 §8.3).
 - Forecasts compute in the web server (fast enough: < 1s). Move the simulation to a worker thread if load grows.
 - Equities are untested live (no Alpaca keys).
 - Ideas: snapping Pick to nearby support and resistance; journal Brier per question; forecast alerts.

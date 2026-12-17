@@ -26,7 +26,12 @@ export interface SimulationInput {
   up: number | null;
   /** Step indices (0-based) at which every path's log price is recorded (fan chart). */
   checkpoints: readonly number[];
+  /** Range ratio κ (Plans/7 §4.1): scales the bridge variance of the crossing check. Default 1. */
+  touchScale?: number;
 }
+
+/** Seed offset of the separate bridge-crossing stream (any fixed value; not a tuning knob). */
+const BRIDGE_SEED_OFFSET = 0x9e3779b9;
 
 export interface SimulationOutput {
   result: ModelResult;
@@ -76,6 +81,7 @@ export function simulatePaths(input: SimulationInput): SimulationOutput {
   const H = input.stepFactors.length;
   const N = input.paths;
   const u = seededRandom(input.seed);
+  const ub = seededRandom(input.seed + BRIDGE_SEED_OFFSET);
   const { normal, gamma } = samplers(u);
   const inn = input.innovations;
   const nu = inn.kind === 't' ? inn.nu : null;
@@ -88,6 +94,7 @@ export function simulatePaths(input: SimulationInput): SimulationOutput {
         : normal;
 
   const { lo, up, drift, omega, alpha, beta } = input;
+  const kappa = input.touchScale ?? 1;
   const hasLo = lo !== null;
   const hasUp = up !== null;
   const firstLower = new Float64Array(H);
@@ -118,18 +125,24 @@ export function simulatePaths(input: SimulationInput): SimulationOutput {
       const f = input.stepFactors[k]!;
       const e = Math.sqrt(s2) * draw();
       const x1 = x + drift + f * e;
-      const v = f * f * s2;
+      const v = f * f * s2 * kappa;
+      // Bridge draws come from their own stream, one per side every step, so the paths and the
+      // crossing draws don't depend on κ or on earlier hits (common random numbers: a κ > 1 run
+      // touches wherever the κ = 1 run did, plus more).
+      const uL = ub();
+      const uU = ub();
+      const uBoth = ub();
       let hitL = false;
       let hitU = false;
       if (hasLo && !tl) {
-        hitL = x1 <= lo || (v > 0 && u() < Math.exp((-2 * (x - lo) * (x1 - lo)) / v));
+        hitL = x1 <= lo || (v > 0 && uL < Math.exp((-2 * (x - lo) * (x1 - lo)) / v));
         if (hitL) {
           tl = true;
           touchLower[k]! += 1;
         }
       }
       if (hasUp && !tu) {
-        hitU = x1 >= up || (v > 0 && u() < Math.exp((-2 * (up - x) * (up - x1)) / v));
+        hitU = x1 >= up || (v > 0 && uU < Math.exp((-2 * (up - x) * (up - x1)) / v));
         if (hitU) {
           tu = true;
           touchUpper[k]! += 1;
@@ -138,7 +151,7 @@ export function simulatePaths(input: SimulationInput): SimulationOutput {
       if (!first && (hitL || hitU)) {
         first = true;
         // Both inside one step: the side the close ended beyond, else a coin flip.
-        const lower = hitL && hitU ? (x1 <= lo! ? true : x1 >= up! ? false : u() < 0.5) : hitL;
+        const lower = hitL && hitU ? (x1 <= lo! ? true : x1 >= up! ? false : uBoth < 0.5) : hitL;
         if (lower) firstLower[k]! += 1;
         else firstUpper[k]! += 1;
       }

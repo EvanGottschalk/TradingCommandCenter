@@ -930,6 +930,17 @@ export const JOURNAL_TEXT = {
   delete: 'Delete',
   confirmDelete: 'Click again to delete',
   reopenTitle: 'Open this forecast in a Forecast panel',
+  /** Backtest report history (Plans/7 §6). */
+  history: {
+    title: 'Backtest history',
+    note: 'Blend Brier per question, newest first (lower is better). Hover for the base rate.',
+    report: 'Report',
+    question: (q: string) => q.toUpperCase(),
+    cellTitle: (base: string, worse: boolean) =>
+      `Base rate ${base}${worse ? ' (the model did not beat it)' : ''}`,
+    rangeTag: 'κ',
+    rangeTitle: 'Range adjustment on for this report',
+  },
 } as const;
 
 /** Shared fetch states (Plans/6 §3.6). */

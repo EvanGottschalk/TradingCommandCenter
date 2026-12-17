@@ -48,8 +48,8 @@ Ideas and features deliberately left out of the current plan (`Plans/1 - Initial
 - Retention / archive for `news_items` beyond 72h, to backtest the news component.
 
 ## Forecast Tool
-- Fix low-probability touch under-forecasting in Q3/Q4 (first calibration: forecasts of 10–20% touched 36–49% of the time). Isotonic recalibration was tried in Phase 8 and made every question worse on a time holdout (too little data; Plan 6 §8.4). Next to try: a higher analog weight for touch questions or fatter tails, judged with the same holdout experiment (printed in every calibration report). Q3 on the newer half is slightly worse than its base rate.- Run simulations in a worker thread (or the worker) if forecast load grows; today they run in the web route in under 1s.
+- Q3/Q4 touch calibration (Plan 7 §8). On 2,096 questions, the blend beats the base rate on every question, so the earlier "Q3 worse than base" was small-sample noise. Range adjustment (κ), touch weights and isotonic recalibration all failed the decision rule. Re-run `npm run experiment:forecast` as history grows. The lead is a higher analog share for touch questions (−0.002 Brier, not yet significant). What is left: Q3 forecasts of 0–10% touch about 13% of the time.
+- Run simulations in a worker thread (or the worker) if forecast load grows; today they run in the web route in under 1s.
 - *Pick* snapping to nearby S/R, VWAP and pivot levels.
 - Journal Brier per question and per asset; forecast alerts (notify when a level is touched or a probability crosses a threshold).
 - Test equities live (sessions, gaps) once Alpaca keys are added.
-- Schedule the calibration report (e.g. weekly) and keep a history to watch drift.

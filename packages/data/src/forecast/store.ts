@@ -1,11 +1,13 @@
 // Forecast journal and calibration reports in Postgres (Plans/5 §3–4).
-import { and, desc, eq } from 'drizzle-orm';
-import type {
-  CalibrationReport,
-  ForecastOutcome,
-  ForecastRequest,
-  ModelSummary,
-  TimeQuantiles,
+import { and, desc, eq, notInArray } from 'drizzle-orm';
+import {
+  historyRow,
+  type CalibrationHistoryRow,
+  type CalibrationReport,
+  type ForecastOutcome,
+  type ForecastRequest,
+  type ModelSummary,
+  type TimeQuantiles,
 } from '@tcc/core';
 import type { ForecastQuestion } from '@tcc/config/forecast';
 import type { CandleInterval } from '@tcc/config/timeframes';
@@ -121,6 +123,40 @@ export async function saveCalibrationReport(db: Db, report: CalibrationReport): 
   await db
     .insert(forecastCalibrations)
     .values({ data: report as unknown as Record<string, unknown> });
+}
+
+/** Keep only the newest `keep` reports (Plans/7 §6). Returns how many were deleted. */
+export async function pruneCalibrationReports(db: Db, keep: number): Promise<number> {
+  const kept = db
+    .select({ id: forecastCalibrations.id })
+    .from(forecastCalibrations)
+    .orderBy(desc(forecastCalibrations.id))
+    .limit(keep);
+  const deleted = await db
+    .delete(forecastCalibrations)
+    .where(notInArray(forecastCalibrations.id, kept))
+    .returning({ id: forecastCalibrations.id });
+  return deleted.length;
+}
+
+/** Newest first: date, settings and blend / base-rate Brier per question of recent reports. */
+export async function calibrationHistory(db: Db, limit: number): Promise<CalibrationHistoryRow[]> {
+  const rows = await db
+    .select({ data: forecastCalibrations.data })
+    .from(forecastCalibrations)
+    .orderBy(desc(forecastCalibrations.id))
+    .limit(limit);
+  return rows.map((r) => historyRow(r.data as unknown as CalibrationReport));
+}
+
+/** When the newest report was saved (ms), or null if there is none. */
+export async function latestCalibrationAt(db: Db): Promise<number | null> {
+  const [row] = await db
+    .select({ createdAt: forecastCalibrations.createdAt })
+    .from(forecastCalibrations)
+    .orderBy(desc(forecastCalibrations.id))
+    .limit(1);
+  return row ? row.createdAt.getTime() : null;
 }
 
 export async function latestCalibrationReport(db: Db): Promise<CalibrationReport | null> {

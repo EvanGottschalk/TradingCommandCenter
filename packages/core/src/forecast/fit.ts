@@ -76,6 +76,30 @@ export function estimateNu(residuals: readonly number[]): number | null {
   return Math.min(maxNu, Math.max(minNu, 4 + 6 / kappa));
 }
 
+/**
+ * Range ratio κ (Plans/7 §4.1): Parkinson variance mean((ln H/L)²) / (4 ln 2) over close-to-close
+ * variance mean(r²) of the same bars. 1 for a Brownian path; above 1 when bars wick further than
+ * their closes imply. Shrunk toward 1 by n ÷ (n + shrinkObservations), then clamped.
+ */
+export function rangeRatio(bars: readonly Candle[]): number {
+  const c = FORECAST.rangeAdjust;
+  let hl = 0;
+  let rr = 0;
+  let n = 0;
+  for (let i = 1; i < bars.length; i++) {
+    const b = bars[i]!;
+    const prev = bars[i - 1]!.close;
+    if (!(b.high > 0 && b.low > 0 && prev > 0 && b.close > 0)) continue;
+    hl += Math.log(b.high / b.low) ** 2;
+    rr += Math.log(b.close / prev) ** 2;
+    n++;
+  }
+  if (!n || !(rr > 0)) return 1;
+  const raw = hl / (4 * Math.LN2) / rr;
+  const w = n / (n + c.shrinkObservations);
+  return Math.min(c.max, Math.max(c.min, 1 + w * (raw - 1)));
+}
+
 export interface ForecastFit {
   /** Log returns (length bars − 1). */
   returns: number[];

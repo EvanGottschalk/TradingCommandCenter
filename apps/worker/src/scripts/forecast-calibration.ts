@@ -15,6 +15,7 @@ import {
   createDb,
   loadForecastBars,
   MarketDirectory,
+  pruneCalibrationReports,
   saveCalibrationReport,
 } from '@tcc/data';
 import { env } from '../env';
@@ -58,6 +59,7 @@ for (const symbol of FORECAST_CALIBRATION.symbols) {
       fitBars: FORECAST_CALIBRATION.fitBars,
       paths: FORECAST_CALIBRATION.paths,
       seed: FORECAST_CALIBRATION.seed,
+      symbol,
     });
     records.push(...recs);
     any = true;
@@ -125,7 +127,8 @@ console.log(out.join('\n'));
 if (db) {
   try {
     await saveCalibrationReport(db, report);
-    console.error('[calibration] report saved');
+    const pruned = await pruneCalibrationReports(db, FORECAST_CALIBRATION.keepReports);
+    console.error(`[calibration] report saved${pruned ? ` (${pruned} old reports deleted)` : ''}`);
   } catch (err) {
     console.error('[calibration] could not save the report', err);
   }

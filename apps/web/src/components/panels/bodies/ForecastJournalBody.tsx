@@ -4,14 +4,19 @@
 // your running calibration next to the model's backtest calibration, and a click to reopen an
 // entry in a Forecast panel.
 import { useRef, useState } from 'react';
-import { baseRateBrier, brier, reliability } from '@tcc/core';
+import { baseRateBrier, brier, reliability, type CalibrationHistoryRow } from '@tcc/core';
 import type { JournalEntry } from '@tcc/data';
 import { API_ERROR_CODES } from '@tcc/config/api_routes';
 import { FORECAST_QUESTIONS } from '@tcc/config/forecast';
 import { THEME } from '@tcc/config/theme';
 import { FORECAST_UI } from '@tcc/config/ui_config';
 import { FORECAST_TEXT, JOURNAL_TEXT, NUMBER_TEXT } from '@tcc/config/ui_text';
-import { deleteFromJournal, useCalibration, useJournal } from '@/lib/forecast/api';
+import {
+  deleteFromJournal,
+  useCalibration,
+  useCalibrationHistory,
+  useJournal,
+} from '@/lib/forecast/api';
 import { formatPrice } from '@/lib/market/format';
 import { themeColor, themeFont } from '@/lib/theme-vars';
 import { useElementSize } from '@/lib/use-element-size';
@@ -65,6 +70,7 @@ export function ForecastJournalBody({ params }: PanelBodyProps) {
   const { visible } = useElementSize(rootRef);
   const state = useJournal(visible);
   const calibration = useCalibration(visible);
+  const history = useCalibrationHistory(visible);
   const api = useWorkspaceStore((s) => s.api);
   const now = useNow();
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -239,6 +245,72 @@ export function ForecastJournalBody({ params }: PanelBodyProps) {
     >
       <StaleNote state={state} />
       {body}
+      <BacktestHistory rows={history} />
+    </div>
+  );
+}
+
+/** Recent backtest reports (Plans/7 §6): blend Brier per question, so drift is visible. */
+function BacktestHistory({ rows }: { rows: CalibrationHistoryRow[] }) {
+  if (!rows.length) return null;
+  const H = J.history;
+  return (
+    <div className="mt-4">
+      <SectionTitle>{H.title}</SectionTitle>
+      <div className="mb-1 text-[10px]" style={{ color: themeColor('textMuted') }}>
+        {H.note}
+      </div>
+      <table className="w-full border-collapse">
+        <thead>
+          <tr style={{ color: themeColor('textFaint') }}>
+            <th className="py-0.5 text-left font-normal">{H.report}</th>
+            {FORECAST_QUESTIONS.map((q) => (
+              <th key={q} className="py-0.5 text-right font-normal">
+                {H.question(q)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr
+              key={r.createdAt}
+              className="border-t"
+              style={{ borderColor: themeColor('border') }}
+            >
+              <td className="py-1 whitespace-nowrap" style={{ color: themeColor('textMuted') }}>
+                {new Date(r.createdAt).toLocaleDateString(undefined, {
+                  month: 'short',
+                  day: 'numeric',
+                })}
+                {r.settings?.rangeAdjust && (
+                  <span
+                    className="ml-1"
+                    title={H.rangeTitle}
+                    style={{ color: themeColor('textFaint') }}
+                  >
+                    {H.rangeTag}
+                  </span>
+                )}
+              </td>
+              {FORECAST_QUESTIONS.map((q) => {
+                const c = r.questions[q];
+                const worse = c.blend !== null && c.base !== null && c.blend >= c.base;
+                return (
+                  <td
+                    key={q}
+                    className="py-1 text-right tabular-nums"
+                    title={H.cellTitle(num(c.base), worse)}
+                    style={worse ? { color: themeColor('danger') } : undefined}
+                  >
+                    {num(c.blend)}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

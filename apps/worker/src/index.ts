@@ -16,6 +16,7 @@ import {
   summarizeHealth,
   type HealthReport,
 } from './health';
+import { CalibrationScheduler } from './forecast/calibration-scheduler';
 import { ForecastJournalService } from './forecast/journal-service';
 import { LiveMarketService } from './market/service';
 import { NewsService } from './news/service';
@@ -58,6 +59,9 @@ if (live && scores && news && surge) {
 // Saved forecasts are resolved from candles (needs the database, not Redis).
 const journal = db ? new ForecastJournalService({ db, market }) : null;
 journal?.start();
+// The daily calibration report, in a child process (Plans/7 §6).
+const calibration = db ? new CalibrationScheduler({ db }) : null;
+calibration?.start();
 
 const devEndpoints = SURGE.devEndpoint && env.NODE_ENV !== 'production';
 
@@ -76,6 +80,7 @@ async function buildHealthReport(): Promise<HealthReport> {
     scores: scores?.report() ?? {},
     surge: surge?.report() ?? {},
     forecastJournal: journal?.report() ?? null,
+    calibration: calibration?.report() ?? null,
     memory: processMemory(),
   };
 }
@@ -144,6 +149,7 @@ function shutdown(signal: string) {
   void Promise.allSettled([
     live?.stop(),
     journal?.stop(),
+    calibration?.stop(),
     scores?.stop(),
     surge?.stop(),
     news?.stop(),

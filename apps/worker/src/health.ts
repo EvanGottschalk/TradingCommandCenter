@@ -24,6 +24,12 @@ export interface HealthReport {
   surge?: Record<string, unknown>;
   /** Forecast journal resolver: last run and entries resolved since start (null without a DB). */
   forecastJournal?: { lastRun: number | null; resolved: number } | null;
+  /** Scheduled calibration report (Plans/7 §6). */
+  calibration?: {
+    running: boolean;
+    lastStart: number | null;
+    lastExit: { at: number; code: number | null; ms: number } | null;
+  } | null;
   /** Process memory in MB (Phase 8 perf probe). */
   memory?: ProcessMemory;
 }

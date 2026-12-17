@@ -72,6 +72,8 @@ export interface ForecastInputsUsed {
   nu: number | null; // Student-t degrees of freedom (null = normal)
   seasonality: boolean;
   atr: number | null; // ATR in price units (for % / ATR level modes)
+  /** Range ratio κ applied to touches (Plans/7 §4.1); null when the adjustment is off. */
+  rangeRatio: number | null;
 }
 
 export interface ForecastResult {

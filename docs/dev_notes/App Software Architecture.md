@@ -1,6 +1,6 @@
 # App Software Architecture
 
-**Last updated:** 2026-12-16 (Phase 8: polish and hardening)
+**Last updated:** 2026-12-17 (Plan 7: forecast accuracy)
 **Source plan:** `Plans/1 - Initial Development Plan.md`
 
 This document is the technical map of the TradingCommandCenter (TCC) codebase. Planned-but-not-built parts are marked *(planned, Phase N)*.
@@ -135,7 +135,7 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
 - **Scores & groups (Phase 4):** `src/lib/scores/` (shared 15s poll of `/api/scores`; `useSubjectScore` with a browser fallback), `src/lib/groups/store.ts`, the six score panel bodies + `components/scores/parts.tsx`, `components/shell/GroupEditor.tsx`. Design: `Features/4 - Scores & Groups.md`.
 - **News & Surge Mode (Phase 6):** `src/lib/news/store.ts` (one shared poll of `/api/news` while any news panel is visible; `useCalendar` for `/api/calendar`), `components/news/parts.tsx`, and the four news panel bodies. Design: `Features/6 - News & Surge Mode.md`.
 - **Risk toolkit (Phase 5):** `src/lib/risk/api.ts` (polls `/api/risk` and `/api/correlation` every 60s while visible), `RiskSizerBody.tsx` (sizing runs in the browser), `CorrelationMatrixBody.tsx`. Design: `Features/5 - Risk Toolkit.md`.
-- **Forecast Tool (Phase 7):** `/api/forecast`, `/api/forecast/journal`, `/api/forecast/calibration`; `src/lib/forecast/api.ts` (`useForecast`, `useCalibration`, `useJournal`) and `links.ts` (a zustand store where Forecast panels publish levels and stops for linked charts and sizers, and receive *Pick* clicks); `components/forecast/charts.tsx`; `ForecastBody.tsx`, `ForecastJournalBody.tsx`. Design: `Features/7 - Forecast Tool.md`.
+- **Forecast Tool (Phase 7):** `/api/forecast`, `/api/forecast/journal`, `/api/forecast/calibration`; `src/lib/forecast/api.ts` (`useForecast`, `useCalibration`, `useCalibrationHistory`, `useJournal`) and `links.ts` (a zustand store where Forecast panels publish levels and stops for linked charts and sizers, and receive *Pick* clicks); `components/forecast/charts.tsx`; `ForecastBody.tsx`, `ForecastJournalBody.tsx`. Design: `Features/7 - Forecast Tool.md`.
 
 - **Polish & hardening (Phase 8):** `src/lib/poll.ts` + `poll-core.ts` (one shared, visibility-aware, backing-off poll per URL for forecast, risk, correlation, derivatives, calendar and journal), shared candle feeds in `lib/market/candle-feed.ts`, `components/panels/PanelErrorBoundary.tsx`, `components/shell/ConnectionBanner.tsx` and `PerfOverlay.tsx` (`lib/perf.ts`), the reworked `CommandPalette.tsx` (`lib/palette/rank.ts`), and `src/server/route.ts`, `rate-limit-core.ts`, `ttl-cache-core.ts`. Design: `Features/8 - Observability & Performance.md`.
 
@@ -153,7 +153,10 @@ Shared code: config/ (@tcc/config), packages/core (@tcc/core), packages/data (@t
   - `LlmScorer` (optional, `ANTHROPIC_API_KEY`) scores and attributes with a $5/day cap.
   - `/health` reports surge state. `POST /dev/surge` (non-production only) runs `npm run surge:simulate`.
   - See `Features/6 - News & Surge Mode.md`.
-- `src/forecast/journal-service.ts` (Phase 7): `ForecastJournalService` resolves open journal entries every 5 minutes (1m bars for horizons ≤ 24h) and reports in `/health` as `forecastJournal`. `npm run report:forecast` (`src/scripts/forecast-calibration.ts`) runs the calibration harness and saves the report. See `Features/7 - Forecast Tool.md`.
+- `src/forecast/journal-service.ts` (Phase 7): `ForecastJournalService` resolves open journal entries every 5 minutes (1m bars for horizons ≤ 24h) and reports in `/health` as `forecastJournal`. `npm run report:forecast` (`src/scripts/forecast-calibration.ts`) runs the calibration harness and saves the report (keeping the newest 60).
+  - `src/forecast/calibration-scheduler.ts` (Plan 7) runs that script daily in a low-priority child process, reported in `/health` as `calibration`.
+  - `npm run experiment:forecast` (`src/scripts/forecast-experiment.ts`) judges model changes on a time holdout.
+  - See `Features/7 - Forecast Tool.md`.
 - Background work runs as in-process timers rather than BullMQ: one worker process is enough at this scale. Forecasts themselves are computed in the web route (60s cache, under 1s), not queued here. The full job table is in the plan, §8.
 
 ## 7. Database (`packages/data`)
@@ -207,7 +210,7 @@ Phase 7:
 - `src/technical.ts` (Phase 3): Technical Sentiment readings (`technicalSnapshot`, `technicalSentiment`). See `Features/3 - Technical Analysis.md`.
 - `src/scoring/` (Phase 4): causal score series for assets, groups and the market, the snapshot builder and the validation statistics. See `Features/4 - Scores & Groups.md`.
 - `src/risk/` (Phase 5): normal distribution helpers and seeded RNG, GARCH(1,1) fit/forecast and `expectedMove()` (also used by the score snapshot), VaR/CVaR (historical, parametric, filtered historical), correlation/beta/Sharpe/Sortino/drawdown/Kelly, position sizing, and `riskReport()`. See `Features/5 - Risk Toolkit.md`.
-- `src/forecast/` (Phase 7): horizon → interval and session step grids, the fit (seasonality, GARCH, Student-t ν), four models (closed-form, Monte Carlo, FHS, analogs), the blend and confidence, outcome resolution, and the calibration harness (Brier, base rate, reliability). Entry point `forecast()`. See `Features/7 - Forecast Tool.md`.
+- `src/forecast/` (Phase 7): horizon → interval and session step grids, the fit (seasonality, GARCH, Student-t ν), four models (closed-form, Monte Carlo, FHS, analogs), the blend and confidence, outcome resolution, the calibration harness (Brier, base rate, reliability), and the accuracy experiment (`experiment.ts`: time split, offline re-blend, cluster-bootstrapped paired Brier, decision rule; Plan 7). Entry point `forecast()`. See `Features/7 - Forecast Tool.md`.
 
 ## 9. Local development
 

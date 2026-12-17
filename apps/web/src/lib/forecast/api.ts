@@ -2,7 +2,7 @@
 // Forecast data: /api/forecast (one question, refreshed while visible), the newest backtest
 // calibration report, and the journal (list, save, delete). Simulations run on the server.
 // Polling goes through the shared hub (lib/poll.ts).
-import type { CalibrationReport } from '@tcc/core';
+import type { CalibrationHistoryRow, CalibrationReport } from '@tcc/core';
 import type { ForecastResponse, JournalData, JournalEntry } from '@tcc/data';
 import { API_ROUTES } from '@tcc/config/api_routes';
 import { FORECAST, FORECAST_JOURNAL, type ForecastQuestion } from '@tcc/config/forecast';
@@ -38,12 +38,23 @@ export function useForecast(query: ForecastQuery | null, enabled: boolean) {
 
 /** The newest backtest calibration report (shared by every Forecast / Journal panel). */
 export function useCalibration(enabled: boolean): CalibrationReport | null {
-  const state = usePoll<{ report: CalibrationReport | null }>(
+  return useCalibrationData(enabled)?.report ?? null;
+}
+
+/** Recent reports, newest first (Plans/7 §6); same request as useCalibration. */
+export function useCalibrationHistory(enabled: boolean): CalibrationHistoryRow[] {
+  return useCalibrationData(enabled)?.history ?? NO_HISTORY;
+}
+
+const NO_HISTORY: CalibrationHistoryRow[] = [];
+
+function useCalibrationData(enabled: boolean) {
+  const state = usePoll<{ report: CalibrationReport | null; history?: CalibrationHistoryRow[] }>(
     API_ROUTES.forecastCalibration,
     FORECAST_UI.calibrationPollMs,
     enabled,
   );
-  return state?.status === 'ready' ? state.data.report : null;
+  return state?.status === 'ready' ? state.data : null;
 }
 
 export function useJournal(enabled: boolean) {

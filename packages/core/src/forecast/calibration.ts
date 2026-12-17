@@ -1,6 +1,7 @@
 // Calibration (Plans/5 §3): Brier score, reliability bins, and the backtest harness. At past origins
 // it asks the four questions using only earlier bars, then scores them on the real bars after.
 import {
+  FORECAST,
   FORECAST_CALIBRATION,
   FORECAST_MODELS,
   FORECAST_QUESTIONS,
@@ -24,7 +25,15 @@ export interface CalibrationRecord {
   y: number;
   /** When the forecast was made (the origin bar's close time), for time-ordered splits. */
   originTs?: number;
+  symbol?: string;
+  /** Model settings the forecast ran with (Plans/7): 'base' = today's, 'range' = κ on touches. */
+  variant?: ForecastVariant;
+  /** The analog model's sample sufficiency at this origin, 0–1 (0 = no analog); for re-blending. */
+  analogFactor?: number;
 }
+
+export const FORECAST_VARIANTS = ['base', 'range'] as const;
+export type ForecastVariant = (typeof FORECAST_VARIANTS)[number];
 
 export interface ReliabilityBin {
   from: number;
@@ -109,11 +118,34 @@ export interface QuestionCalibration {
   reliability: ReliabilityBin[];
 }
 
+/** Forecast settings a report ran with (Plans/7 §6), so history stays readable across changes. */
+export interface CalibrationSettings {
+  rangeAdjust: boolean;
+}
+
 export interface CalibrationReport {
   createdAt: number;
   symbols: string[];
   records: number;
   questions: Record<ForecastQuestion, QuestionCalibration>;
+  /** Missing on reports saved before Plan 7. */
+  settings?: CalibrationSettings;
+}
+
+/** One row of the report history: blend and base-rate Brier per question. */
+export interface CalibrationHistoryRow {
+  createdAt: number;
+  settings: CalibrationSettings | null;
+  questions: Record<ForecastQuestion, { n: number; blend: number | null; base: number | null }>;
+}
+
+export function historyRow(report: CalibrationReport): CalibrationHistoryRow {
+  const questions = {} as CalibrationHistoryRow['questions'];
+  for (const q of FORECAST_QUESTIONS) {
+    const c = report.questions[q];
+    questions[q] = { n: c?.n ?? 0, blend: c?.brier.blend ?? null, base: c?.baseBrier ?? null };
+  }
+  return { createdAt: report.createdAt, settings: report.settings ?? null, questions };
 }
 
 export function summarizeCalibration(
@@ -143,7 +175,13 @@ export function summarizeCalibration(
       reliability: reliability(blend),
     };
   }
-  return { createdAt, symbols: [...symbols], records: records.length, questions };
+  return {
+    createdAt,
+    symbols: [...symbols],
+    records: records.length,
+    questions,
+    settings: { rangeAdjust: FORECAST.rangeAdjust.enabled },
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -248,24 +286,28 @@ export interface HarnessRun {
   fitBars: number;
   paths: number;
   seed: number;
+  symbol?: string;
+  /** Model settings to run at every origin (same levels and seeds); default ['base']. */
+  variants?: readonly ForecastVariant[];
 }
 
 /**
- * Backtest one symbol on one interval. Origins are spaced at least one horizon apart, from the
- * end of the history backwards. At origin i, the models see bars[i − fitBars + 1 … i] only; the
- * levels sit at ±k·σ_h (k drawn from FORECAST_CALIBRATION.levelSigmas); the outcome is read from
- * bars i + 1 … i + H.
+ * Backtest one symbol on one interval. From the end of the history backwards, each origin steps
+ * back by its own horizon, so no two outcome windows overlap. At origin i, the models see
+ * bars[i − fitBars + 1 … i] only; the levels sit at ±k·σ_h (k drawn from
+ * FORECAST_CALIBRATION.levelSigmas); the outcome is read from bars i + 1 … i + H.
  */
 export function calibrationRecords(run: HarnessRun): CalibrationRecord[] {
   const { bars, interval } = run;
   const intervalMs = INTERVAL_SECONDS[interval] * 1000;
   const rand = seededRandom(run.seed);
   const out: CalibrationRecord[] = [];
-  const maxH = Math.max(...run.horizons);
-  let i = bars.length - 1 - maxH;
+  const variants = run.variants ?? ['base'];
+  const horizonAt = (n: number) => run.horizons[n % run.horizons.length]!;
+  let i = bars.length - 1 - horizonAt(0);
   let count = 0;
   while (count < run.origins && i - run.fitBars + 1 >= 0) {
-    const H = run.horizons[count % run.horizons.length]!;
+    const H = horizonAt(count);
     const window = bars.slice(i - run.fitBars + 1, i + 1);
     const spot = window[window.length - 1]!.close;
     const nowMs = window[window.length - 1]!.ts + intervalMs;
@@ -285,17 +327,19 @@ export function calibrationRecords(run: HarnessRun): CalibrationRecord[] {
       const sh = probe.result.inputs.sigmaHorizon;
       const lower = spot * Math.exp(-pick() * sh);
       const upper = spot * Math.exp(pick() * sh);
-      const res = forecast({
-        bars: window,
-        interval,
-        request: { question: 'q1', lower, upper, horizonMs: H * intervalMs },
-        nowMs,
-        paths: run.paths,
-        seed: run.seed + 1000 + count,
-        lean: true,
-      });
-      if (res.ok) {
-        const scan = scanWindow(bars, i, H, lower, upper);
+      const scan = scanWindow(bars, i, H, lower, upper);
+      for (const variant of variants) {
+        const res = forecast({
+          bars: window,
+          interval,
+          request: { question: 'q1', lower, upper, horizonMs: H * intervalMs },
+          nowMs,
+          paths: run.paths,
+          seed: run.seed + 1000 + count,
+          lean: true,
+          rangeAdjust: variant === 'range',
+        });
+        if (!res.ok) continue;
         const outcome: ForecastOutcome = {
           first: scan.first,
           firstMs: null,
@@ -308,6 +352,14 @@ export function calibrationRecords(run: HarnessRun): CalibrationRecord[] {
         };
         // Q3 alternates between the lower and the upper level as its target.
         const q3Target = count % 2 === 0 ? { lower, upper: null } : { lower: null, upper };
+        const analog = res.result.models.find((m) => m.id === 'analog');
+        const analogFactor =
+          analog?.summary && analog.samples
+            ? Math.min(
+                1,
+                analog.samples / res.result.inputs.steps / FORECAST.analog.fullWeightEffective,
+              )
+            : 0;
         const entries: { model: ForecastModelId | 'blend'; s: ModelSummary }[] = [
           { model: 'blend', s: res.result.blend },
           ...res.result.models
@@ -326,13 +378,16 @@ export function calibrationRecords(run: HarnessRun): CalibrationRecord[] {
               p: headlineOf(q, req, e.s),
               y,
               originTs: nowMs,
+              ...(run.symbol ? { symbol: run.symbol } : {}),
+              variant,
+              analogFactor,
             });
           }
         }
       }
     }
     count++;
-    i -= Math.max(H, maxH);
+    i -= horizonAt(count); // The next (older) origin's window ends at bar i: no overlap.
   }
   return out;
 }

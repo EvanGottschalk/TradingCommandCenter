@@ -32,6 +32,7 @@
     "db:studio": "npm run db:studio -w @tcc/data",
     "report:scores": "npm run report:scores -w @tcc/worker",
     "report:forecast": "npm run report:forecast -w @tcc/worker",
+    "experiment:forecast": "npm run experiment:forecast -w @tcc/worker --",
     "perf:probe": "npm run perf:probe -w @tcc/worker --"
   },
   "devDependencies": {

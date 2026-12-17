@@ -9,7 +9,7 @@ import type { Candle } from '../types';
 import { analogModel } from './analog';
 import { addCdfs, blendResults, confidenceOf, headlineOf, summarize, timeQuantiles } from './blend';
 import { closedFormModel } from './closed-form';
-import { prepareFit } from './fit';
+import { prepareFit, rangeRatio } from './fit';
 import { simulatePaths } from './simulate';
 import { futureStepOffsets, sessionPattern } from './time';
 import type { ForecastModelEntry, ForecastRequest, ForecastResult, ModelResult } from './types';
@@ -29,6 +29,8 @@ export interface ForecastInput {
   seed: number;
   /** Skip the fan / histograms (calibration harness). */
   lean?: boolean;
+  /** Range adjustment of touches on or off; default FORECAST.rangeAdjust.enabled (experiments). */
+  rangeAdjust?: boolean;
 }
 
 /** Are the levels valid for the question, given the spot price? */
@@ -76,8 +78,17 @@ export function forecast(input: ForecastInput): ForecastOutcomeResult {
   const paths = input.paths ?? FORECAST.paths;
   const checkpoints = input.lean ? [] : checkpointIndices(H);
 
+  const kappa = (input.rangeAdjust ?? FORECAST.rangeAdjust.enabled) ? rangeRatio(bars) : null;
+  const touchScale = kappa ?? 1;
+
   // --- Models ------------------------------------------------------------------------------
-  const closed = closedFormModel({ lo, up, stepVariance: fit.stepVariance, drift: fit.drift });
+  const closed = closedFormModel({
+    lo,
+    up,
+    stepVariance: fit.stepVariance,
+    drift: fit.drift,
+    touchScale,
+  });
   const sim = (seed: number, innovations: Parameters<typeof simulatePaths>[0]['innovations']) =>
     simulatePaths({
       paths,
@@ -92,6 +103,7 @@ export function forecast(input: ForecastInput): ForecastOutcomeResult {
       lo,
       up,
       checkpoints,
+      touchScale,
     });
   const mc = sim(input.seed, { kind: 't', nu: fit.nu });
   const fhs = sim(input.seed + 1, { kind: 'bootstrap', pool: fit.residuals });
@@ -224,6 +236,7 @@ export function forecast(input: ForecastInput): ForecastOutcomeResult {
         nu: fit.nu,
         seasonality: !!fit.seasonality,
         atr: atrNow !== undefined && Number.isFinite(atrNow) ? atrNow : null,
+        rangeRatio: kappa,
       },
       blend,
       models,
